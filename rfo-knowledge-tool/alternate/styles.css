@@ -123,6 +123,13 @@ body#forge-app{margin:0;border-radius:0;overflow:visible;min-height:100vh}
 @media(max-width:400px){#forge-app .fg-sectionlist{grid-template-columns:1fr}#forge-app .fg-titlebar h1{font-size:22px}#forge-app .fg-topnav{gap:4px}#forge-app .fg-brand strong{font-size:18px}#forge-app .fg-header #theme{margin-left:0}}
 @media(pointer:coarse){#forge-app button,#forge-app select,#forge-app summary,#forge-app .fg-check{min-height:44px}}
 @media print{html{color-scheme:light}#forge-app .fg-header,#forge-app .fg-sidebar,#forge-app .entry-actions,#forge-app .fg-toolbar,#forge-app .fg-bottom,#forge-app .skip-link{display:none}#forge-app .fg-shell{display:block}#forge-app .fg-main{padding:0}#forge-app details{display:block}#forge-app details>*{display:block!important}#forge-app .fg-row{break-inside:avoid}#forge-app .fg-cell{font-size:11pt}#forge-app .fg-columnheads{display:grid}}
+#forge-app .para-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+#forge-app .para-cite{font-family:ui-monospace,Consolas,monospace;font-weight:650;text-transform:none;letter-spacing:0;font-size:13px;color:var(--fg-ink)}
+#forge-app .change-tag{text-transform:uppercase;letter-spacing:.06em;font-size:10px;font-weight:700;border:1px solid var(--fg-line);border-radius:999px;padding:2px 7px;line-height:1.5;width:auto}
+#forge-app .para-label{font-family:ui-monospace,Consolas,monospace;font-weight:700;text-transform:none;letter-spacing:0;margin-right:.35rem}
+#forge-app .reg-block{display:block;margin:.7rem 0}
+#forge-app .reg-block p{margin-top:0}
+#forge-app .unavailable-note{margin-top:8px;padding:12px 14px;border:1px dashed var(--fg-line);border-radius:8px;background:var(--fg-soft);line-height:1.6}
 #forge-app .mapping-note,#forge-app .alignment-note{padding:16px 18px;margin:0;border-bottom:1px solid var(--fg-line);font-size:13px;color:var(--fg-muted);line-height:1.6}
 #forge-app .mapping-note{background:var(--fg-soft);color:var(--fg-ink)}
 #forge-app .unaligned-groups{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px}

@@ -85,8 +85,9 @@ an `id`, project `date`, `title`, `summary`, `status` (`effective`, `proposed`, 
 `effectiveDate`, and `commentDeadline` where applicable. Never label publication
 dates or project refresh dates as a blanket regulatory effective date.
 
-- Selected DFARS entries: codified Acquisition.gov Change 7 May 2026. These are
-  not separately verified DoD RFO deviation text.
+- Selected DFARS entries compare codified Acquisition.gov Change 7 May 2026 text
+  with DoD RFO class-deviation attachments. Sections missing from those
+  attachments say the deviation text is not yet available.
 - Selected Army AFARS / PGI entries: official Army edition effective 31 August
   2026, newer than the AFARS edition still displayed on Acquisition.gov.
 - Award schedule confirmation: PGI 5105.302(a)(2), 8 p.m. Eastern the day before

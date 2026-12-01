@@ -4,7 +4,7 @@
   const all = sel => [...document.querySelectorAll(sel)];
   const state = {entries: [], byId: new Map(), meta: {}, entry: null, detail: 'overview', layout: 'aligned', page: 0, results: [], saved: new Set()};
   const PAGE_SIZE = 20;
-  const LABELS = {far: ['Legacy FAR', 'RFO model deviation'], dfars: ['Legacy DFARS', 'Revised DFARS'], afars: ['Legacy AFARS', 'Revised AFARS / PGI'], cas: ['Historical CAS baseline', 'CAS final rule notice']};
+  const LABELS = {far: ['Legacy FAR', 'RFO model deviation'], dfars: ['Codified DFARS', 'RFO DFARS class deviation'], afars: ['Legacy AFARS', 'Revised AFARS / PGI'], cas: ['Historical CAS baseline', 'CAS final rule notice']};
   const element = (tag, cls, text) => {const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e;};
   const regType = e => e.title.startsWith('CAS') ? 'cas' : e.group.startsWith('DFARS') ? 'dfars' : e.group.startsWith('AFARS') ? 'afars' : 'far';
   const clean = text => stripMarkers(String(text || ''));
@@ -29,15 +29,45 @@
   function searchFields(e) {
     return [{label:'Title',text:e.title},{label:'Summary',text:e.summary},...['legacy','rfo'].flatMap(side=>(e[side]||[]).map(x=>({label:side==='legacy'?'Legacy overview':'Revised overview',text:x.t}))),{label:'Legacy source text',text:e.legacyText},{label:'Revised source text',text:e.rfoText},{label:e.supplementalText?.label||'Supplementary procedure',text:e.supplementalText?.text},{label:'Source note',text:e.sourceNote}].filter(x=>validText(x.text));
   }
+  function parseSearchQuery(raw) {
+    const phrases = [], terms = [];
+    const re = /[“"]([^”"]+)[”"]|(\S+)/g;
+    let match;
+    while ((match = re.exec(String(raw || '')))) {
+      if (match[1] != null) {
+        const phrase = match[1].trim().toLowerCase().replace(/\s+/g, ' ');
+        if (phrase) phrases.push(phrase);
+      } else if (match[2]) terms.push(match[2].toLowerCase());
+    }
+    return {phrases, terms};
+  }
+  function queryParts(raw) {
+    const parsed = parseSearchQuery(raw);
+    return [...parsed.phrases, ...parsed.terms];
+  }
+  function queryMatches(e, raw) {
+    const parsed = parseSearchQuery(raw);
+    const blob = e.searchText.replace(/\s+/g, ' ');
+    return parsed.phrases.every(phrase => blob.includes(phrase)) && parsed.terms.every(term => e.searchText.includes(term));
+  }
   function excerpt(e, query) {
-    const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-    const fields=searchFields(e), field=fields.find(x=>terms.every(t=>x.text.toLowerCase().includes(t)))||fields.find(x=>terms.some(t=>x.text.toLowerCase().includes(t)));
-    if(!field)return null;
-    const text=clean(field.text).replace(/\s+/g,' ');const needle=text.toLowerCase().includes(query.toLowerCase().trim())?query.toLowerCase().trim():[...terms].sort((a,b)=>b.length-a.length).find(t=>text.toLowerCase().includes(t));const i=Math.max(0,text.toLowerCase().indexOf(needle));const start=Math.max(0,i-70);
-    return {label:field.label,text:(start?'…':'')+text.slice(start,start+240)+(text.length>start+240?'…':'')};
+    const parsed = parseSearchQuery(query);
+    const parts = queryParts(query);
+    const has = (field, needle) => field.text.toLowerCase().replace(/\s+/g, ' ').includes(needle);
+    const fields = searchFields(e);
+    const field = fields.find(x => parsed.phrases.every(p => has(x, p)) && parsed.terms.every(t => has(x, t)))
+      || fields.find(x => parsed.phrases.every(p => has(x, p)))
+      || fields.find(x => parts.some(t => has(x, t)));
+    if (!field) return null;
+    const text = clean(field.text).replace(/\s+/g, ' ');
+    const lowered = text.toLowerCase();
+    const needle = [...parsed.phrases, ...parsed.terms].sort((a, b) => b.length - a.length).find(t => lowered.includes(t));
+    const i = Math.max(0, lowered.indexOf(needle || ''));
+    const start = Math.max(0, i - 70);
+    return {label: field.label, text: (start ? '…' : '') + text.slice(start, start + 240) + (text.length > start + 240 ? '…' : '')};
   }
   function highlighted(text,query) {
-    const span=element('span');const terms=query.trim().split(/\s+/).filter(Boolean).sort((a,b)=>b.length-a.length);
+    const span=element('span');const terms=queryParts(query).sort((a,b)=>b.length-a.length);
     if(!terms.length){span.textContent=text;return span;}
     const escaped=terms.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));const re=new RegExp('('+escaped.join('|')+')','gi');
     let last=0;for(const match of text.matchAll(re)){span.append(document.createTextNode(text.slice(last,match.index)),element('mark','',match[0]));last=match.index+match[0].length;}span.append(document.createTextNode(text.slice(last)));return span;
@@ -49,8 +79,8 @@
   }
   function search(resetPage = true) {
     if (resetPage) state.page = 0;
-    const terms = $('search').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-    state.results = state.entries.filter(e => ($('reg').value === 'all' || regType(e) === $('reg').value) && (!$('group').value || e.group === $('group').value) && (!$('savedOnly').checked || state.saved.has(e.id)) && terms.every(t => e.searchText.includes(t)));
+    const rawQuery = $('search').value.trim();
+    state.results = state.entries.filter(e => ($('reg').value === 'all' || regType(e) === $('reg').value) && (!$('group').value || e.group === $('group').value) && (!$('savedOnly').checked || state.saved.has(e.id)) && queryMatches(e, rawQuery));
     state.results.sort((a,b) => {const query = $('search').value.toLowerCase().trim(); if (!query) return 0; const score = e => e.title.toLowerCase().includes(query) ? 2 : e.summary.toLowerCase().includes(query) ? 1 : 0; return score(b)-score(a);});
     state.page = Math.max(0, Math.min(state.page, Math.ceil(state.results.length/PAGE_SIZE)-1)); renderList();
   }
@@ -64,7 +94,7 @@
       const query=$('search').value.trim();if(query){const hit=excerpt(e,query);if(hit){b.append(element('span','fg-small',hit.label),highlighted(hit.text,query));}}b.addEventListener('click',()=>{if(query)state.detail='full';openEntry(e.id,true);});nav.append(b);
     });
     const pages = Math.max(1,Math.ceil(state.results.length/PAGE_SIZE)); $('pageCount').textContent = (state.page+1) + ' / ' + pages;
-    const query=$('search').value.trim();$('searchResults').replaceChildren();$('searchScope').textContent=state.results.length+' sections match across stored titles, summaries, and source text. Filters: '+$('reg').selectedOptions[0].textContent+($('group').value?' · '+$('group').value:'');if(query){list.forEach(e=>$('searchResults').append(resultButton(e,query)));const terms=query.toLowerCase().split(/\s+/);for(const note of state.meta.updates||[]){const text=[note.title,note.summary,...note.details||[]].join(' ');if(terms.every(t=>text.toLowerCase().includes(t))){const b=element('button','search-result');b.append(element('strong','','Update: '+note.title),highlighted(note.summary,query));b.addEventListener('click',()=>showPage('updates'));$('searchResults').append(b);}}for(const r of RESOURCES){if(terms.every(t=>(r.label+' '+r.url).toLowerCase().includes(t))){const a=link(r.label,r.url);if(a)$('searchResults').append(a);}}if(!$('searchResults').children.length)$('searchResults').append(element('p','','No matching text. Try fewer words or clear filters.'));}
+    const query=$('search').value.trim();$('searchResults').replaceChildren();$('searchScope').textContent=state.results.length+' sections match across stored titles, summaries, and source text. Filters: '+$('reg').selectedOptions[0].textContent+($('group').value?' · '+$('group').value:'');if(query){list.forEach(e=>$('searchResults').append(resultButton(e,query)));const parts=queryParts(query);const matchesParts=text=>parts.every(t=>text.toLowerCase().replace(/\s+/g,' ').includes(t));for(const note of state.meta.updates||[]){const text=[note.title,note.summary,...note.details||[]].join(' ');if(matchesParts(text)){const b=element('button','search-result');b.append(element('strong','','Update: '+note.title),highlighted(note.summary,query));b.addEventListener('click',()=>showPage('updates'));$('searchResults').append(b);}}for(const r of RESOURCES){if(matchesParts(r.label+' '+r.url)){const a=link(r.label,r.url);if(a)$('searchResults').append(a);}}if(!$('searchResults').children.length)$('searchResults').append(element('p','','No matching text. Try fewer words or clear filters.'));}
     $('prev').disabled = state.page === 0; $('next').disabled = state.page+1 >= pages;
   }
   function openEntry(id, focus = false) {
@@ -109,6 +139,42 @@
       else if ((side==='legacy'&&op.type==='rem')||(side==='rfo'&&op.type==='add')) p.append(element(side==='legacy'?'del':'ins','',op.text));
     }
   }
+  function paragraphCite(e, side, label) {
+    const kind = regType(e);
+    const name = kind === 'dfars' ? 'DFARS' : kind === 'afars' ? 'AFARS' : kind === 'cas' ? 'CAS' : 'FAR';
+    const number = side === 'legacy' ? (e.legacyCitation || sectionNumber(e)) : (e.revisedCitation || e.legacyCitation || sectionNumber(e));
+    if (!number && !label) return '';
+    return (number ? name + ' ' + number : name) + (label || '');
+  }
+  function appendBlocks(cell, blocks, otherBlocks, side, highlight) {
+    const queue = new Map();
+    (otherBlocks || []).forEach(block => {
+      const key = block.depth + ':' + block.label;
+      if (!queue.has(key)) queue.set(key, []);
+      queue.get(key).push(block);
+    });
+    blocks.forEach(block => {
+      const row = element('div', 'reg-block');
+      if (block.depth) row.style.marginLeft = Math.min(block.depth, 6) * 16 + 'px';
+      if (block.label) row.append(element('span', 'para-label', block.label));
+      const p = element('p');
+      const other = queue.get(block.depth + ':' + block.label)?.shift();
+      if (highlight && other && other.text !== block.text) {
+        const legacyText = side === 'legacy' ? block.text : other.text;
+        const revisedText = side === 'rfo' ? block.text : other.text;
+        const ops = diffTokens(diffTokenize(legacyText), diffTokenize(revisedText));
+        for (const op of ops) {
+          if (op.type === 'eq') p.append(document.createTextNode(side === 'legacy' ? op.legacyText : op.text));
+          else if ((side === 'legacy' && op.type === 'rem') || (side === 'rfo' && op.type === 'add')) p.append(element(side === 'legacy' ? 'del' : 'ins', '', op.text));
+        }
+      } else if (highlight && block.text && (!other || other.text !== block.text)) {
+        p.className = 'fg-highlight' + (side === 'rfo' ? ' after' : '');
+        p.textContent = block.text;
+      } else p.textContent = block.text;
+      row.append(p);
+      cell.append(row);
+    });
+  }
   function renderEntry() {
     const e = state.entry; if (!e) return;
     const reg = regType(e), labels = [...LABELS[reg]]; if(e.legacyCitation)labels[0]+=' '+e.legacyCitation; if(e.revisedCitation)labels[1]+=' '+e.revisedCitation; const versions = e.sourceEditions || state.meta.versions?.[reg] || {};
@@ -118,17 +184,38 @@
     all('[data-detail]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.detail===state.detail)));all('[data-layout]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layout===state.layout)));
     const comparison=$('comparison'); comparison.replaceChildren();comparison.classList.toggle('fg-reading',state.layout==='reading');
     const heads=element('div','fg-columnheads'); labels.forEach((name,i)=>{const head=element('div','fg-columnhead'+(i?' fg-rfo-heading':''));head.append(element('strong','',name),element('div','fg-small',i ? versions.revised || (e.effectiveDate?'Effective '+e.effectiveDate:'See official source') : versions.legacy || 'Historical baseline'));heads.append(head);});comparison.append(heads);
-    const rows=comparisonRows(e); let visible=0,changed=0;
+    const unavailable = e.revisedStatus === 'unavailable' && state.detail === 'full' && validText(e.legacyText);
+    const rows=unavailable ? [] : comparisonRows(e); let visible=0,changed=0;
     const unaligned = {legacy:[], rfo:[]};
     if(e.comparisonNote)comparison.append(element('div','mapping-note',e.comparisonNote));
+    if (unavailable) {
+      const pair=element('div','fg-row');
+      const left=element('div','fg-cell');
+      left.append(element('div','fg-readinglabel',labels[0]));
+      const cite=paragraphCite(e,'legacy','');
+      if (cite) left.append(element('div','para-cite',cite));
+      appendBlocks(left, regulatoryBlocks(clean(e.legacyText)), [], 'legacy', false);
+      const right=element('div','fg-cell');
+      right.append(element('div','fg-readinglabel',labels[1]));
+      right.append(element('div','unavailable-note', e.rfoText));
+      pair.append(left, right);
+      comparison.append(pair);
+      visible = 1;
+    }
     rows.forEach(row=>{const isChanged=row.kind!=='matched'||row.legacy.text!==row.rfo.text||row.legacy.label!==row.rfo.label;if (isChanged) changed++;
       if (!row.legacy || !row.rfo) {if(row.legacy)unaligned.legacy.push(row.legacy);if(row.rfo)unaligned.rfo.push(row.rfo);return;}
       if ($('changesOnly').checked&&!isChanged) return;visible++;
-      const pair=element('div','fg-row');const ops=row.legacy&&row.rfo&&isChanged&&$('highlight').checked?diffTokens(diffTokenize(row.legacy.text),diffTokenize(row.rfo.text)):null;
+      const pair=element('div','fg-row');
       ['legacy','rfo'].forEach((side,index)=>{const own=row[side],other=row[side==='legacy'?'rfo':'legacy'];const cell=element('div','fg-cell');cell.append(element('div','fg-readinglabel',labels[index]));
         let status=!isChanged?'Unchanged':row.kind==='mapped'?'Reviewed topic mapping':row.kind==='relocated'?'Likely renumbered · verify':row.kind==='matched'?'Changed':own?'Unmatched source text':'No aligned counterpart';
-        if(own?.label) status=own.label+' · '+status;if((row.kind==='relocated'||row.kind==='mapped')&&other?.label) status+=' · counterpart '+other.label;
-        cell.append(element('span','fg-status'+(isChanged?(index?' after':' before'):''),status));const p=element('p');fillText(p,row,side,ops,isChanged);cell.append(p);pair.append(cell);
+        const head=element('div','para-head');
+        const cite=paragraphCite(e, side, own?.label || '');
+        if (cite) head.append(element('span','para-cite', cite));
+        head.append(element('span','fg-status change-tag'+(isChanged?(index?' after':' before'):''), status));
+        if ((row.kind==='relocated'||row.kind==='mapped') && other?.label) head.append(element('span','para-cite','counterpart '+other.label));
+        cell.append(head);
+        appendBlocks(cell, regulatoryBlocks(own.text), other ? regulatoryBlocks(other.text) : [], side, isChanged && $('highlight').checked);
+        pair.append(cell);
       });comparison.append(pair);
     });
     const unmatched=unaligned.legacy.length+unaligned.rfo.length;
@@ -136,12 +223,12 @@
       comparison.append(element('p','alignment-note','Some paragraphs could not be paired reliably. They are preserved below; this does not establish that a requirement was added or removed.'));
       const groups=element('div','unaligned-groups');
       ['legacy','rfo'].forEach((side,index)=>{if(!unaligned[side].length)return;const detail=element('details','unaligned-group');detail.append(element('summary','',labels[index]+': '+unaligned[side].length+' paragraphs not aligned'));
-        unaligned[side].forEach(para=>{const block=element('div','unaligned-paragraph');if(para.label)block.append(element('span','fg-status',para.label));block.append(element('p','',para.text));detail.append(block);});groups.append(detail);});comparison.append(groups);
+        unaligned[side].forEach(para=>{const block=element('div','unaligned-paragraph');const cite=paragraphCite(e, side, para.label);if(cite)block.append(element('span','para-cite',cite));appendBlocks(block, regulatoryBlocks(para.text), [], side, false);detail.append(block);});groups.append(detail);});comparison.append(groups);
     }
     if (!visible) comparison.append(element('p','alignment-note',unmatched?'No paired paragraphs in this view. Expand the source groups to read the preserved text.':'No changed rows in this view. Turn off “Changes only” to see all text.'));
-    $('rowCount').textContent = visible+' paired rows shown · '+unmatched+' paragraphs in source groups';
-    const fullLoaded=state.detail==='full'&&!e.summaryOnly&&validText(e.legacyText)&&validText(e.rfoText);
-    $('contentNote').textContent=fullLoaded?'Full stored source text · alignment is a reading aid, not a legal determination.':state.detail==='full'?'Full source text is not loaded for this entry. Showing its editorial summary.':'Editorial overview · not regulatory quotations.';
+    $('rowCount').textContent = unavailable ? 'Codified text shown · RFO class-deviation text not yet available' : visible+' paired rows shown · '+unmatched+' paragraphs in source groups';
+    const fullLoaded=state.detail==='full'&&!e.summaryOnly&&validText(e.legacyText)&&validText(e.rfoText)&&!unavailable;
+    $('contentNote').textContent=unavailable?'Codified text is shown. RFO class-deviation text for this section is not yet available.':fullLoaded?'Full stored source text · alignment is a reading aid, not a legal determination.':state.detail==='full'?'Full source text is not loaded for this entry. Showing its editorial summary.':'Editorial overview · not regulatory quotations.';
     $('procedures').hidden=!e.supplementalText?.text;$('procedureTitle').textContent=e.supplementalText?.label || 'Supplementary procedure';$('procedureText').textContent=e.supplementalText?.text || '';
     renderSources(e,reg);renderRelated(e);announce(e.title+' selected.');
   }

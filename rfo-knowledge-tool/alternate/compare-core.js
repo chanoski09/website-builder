@@ -184,6 +184,61 @@ function parseFarSubparas(rawText) {
   return result.filter(p => p.text.trim());
 }
 
+// Split regulatory text into paragraphs and subparagraphs for display.
+// Alignment still uses parseFarSubparas. Labels keep their original case.
+function isStructuralLabel(text, index, label) {
+  if (labelLevel(label) === 'other') return false;
+  if (index === 0 || /^\s*$/.test(text.slice(0, index))) return true;
+  const before = text.slice(Math.max(0, index - 60), index);
+  if (/[.;:—–]\s*$/.test(before) || /\n\s*$/.test(before)) return true;
+  const stacked = before.match(/(\([A-Za-z0-9]{1,4}\))\s*$/);
+  if (stacked) {
+    const start = index - stacked[0].length;
+    if (start >= 0 && isStructuralLabel(text, start, stacked[1])) return true;
+  }
+  const inner = label.slice(1, -1);
+  if (/^[A-Z]$/.test(inner) && /\s$/.test(before) && !/[\d.)]\s$/.test(before)) return true;
+  return false;
+}
+
+function regulatoryBlocks(rawText) {
+  const text = String(rawText || '').replace(/\r/g, '');
+  const matches = [];
+  const re = /\([A-Za-z0-9]{1,4}\)/g;
+  let found;
+  while ((found = re.exec(text))) {
+    const label = found[0];
+    if (!isStructuralLabel(text, found.index, label)) continue;
+    matches.push({index: found.index, label, end: found.index + label.length});
+  }
+  const blocks = [];
+  const stack = [];
+  let lastAlpha = '';
+  function depthFor(label) {
+    let fam = labelLevel(label);
+    if ((label === '(i)' || label === '(I)') && lastAlpha === '(h)') fam = label === '(I)' ? 'ALPHA' : 'alpha';
+    let idx = -1;
+    for (let i = stack.length - 1; i >= 0; i--) if (stack[i] === fam) { idx = i; break; }
+    if (idx >= 0) stack.length = idx;
+    const depth = stack.length;
+    stack.push(fam);
+    if (fam === 'alpha' || fam === 'ALPHA') lastAlpha = label;
+    return depth;
+  }
+  if (!matches.length) {
+    const only = text.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
+    return only ? [{label: '', text: only, depth: 0}] : [];
+  }
+  const pre = text.slice(0, matches[0].index).replace(/\s+/g, ' ').trim();
+  if (pre) blocks.push({label: '', text: pre, depth: 0});
+  matches.forEach((match, i) => {
+    const next = i + 1 < matches.length ? matches[i + 1].index : text.length;
+    const body = text.slice(match.end, next).replace(/\s+/g, ' ').trim();
+    blocks.push({label: match.label, text: body, depth: depthFor(match.label)});
+  });
+  return blocks.filter(block => block.text || block.label);
+}
+
 function alignByLabel(legacyParas, rfoParas) {
   // A label can recur under different numbered sections. Never overwrite or
   // drop a paragraph just because an earlier section also used (a) or (b).

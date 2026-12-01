@@ -1,7 +1,7 @@
 /* FORGE Service Worker — offline caching for RFO_tool.html + kb.json */
 'use strict';
 
-const CACHE_NAME = 'forge-v2-2026-10-01';
+const CACHE_NAME = 'forge-v3-2026-12-01';
 const PRECACHE = ['./RFO_tool.html', './kb.json', './updates.json'];
 
 self.addEventListener('install', e => {
