@@ -344,6 +344,12 @@ kbd{display:inline-block;padding:.15rem .42rem;background:var(--bg-2);border:1px
 /* RELOCATION BADGE + row highlight */
 .reloc-badge{display:inline-block;margin-left:.4rem;font-size:.62rem;font-weight:700;color:var(--blue,var(--secondary));background:var(--blue-light);border:1px solid var(--blue,var(--secondary));border-radius:999px;padding:.02rem .42rem;vertical-align:middle;white-space:nowrap}
 [data-theme="dark"] .reloc-badge{background:rgba(88,166,255,.12)}
+.reg-blocks{display:block;margin-top:.15rem}
+.reg-block{display:block;margin:.7rem 0;line-height:1.55}
+.reg-block:first-child{margin-top:.15rem}
+.reg-block:last-child{margin-bottom:.1rem}
+.unavailable-note{margin:.2rem 0;padding:.8rem .9rem;border:1.5px dashed var(--border);border-radius:6px;line-height:1.55;background:rgba(0,102,204,.06)}
+[data-theme="dark"] .unavailable-note{background:rgba(88,166,255,.08)}
 .subpara.relocated{border-color:var(--blue,var(--secondary));background:rgba(0,102,204,.045)}
 [data-theme="dark"] .subpara.relocated{background:rgba(88,166,255,.07)}
 
@@ -756,6 +762,86 @@ function parseFarSubparas(rawText) {
   return result.filter(p => p.text.trim());
 }
 
+// Display helper. Does not change alignment. Labels keep their original case.
+function isStructuralLabel(text, index, label) {
+  if (labelLevel(label) === 'other') return false;
+  if (index === 0 || /^\s*$/.test(text.slice(0, index))) return true;
+  const before = text.slice(Math.max(0, index - 60), index);
+  if (/[.;:—–]\s*$/.test(before) || /\n\s*$/.test(before)) return true;
+  const stacked = before.match(/(\([A-Za-z0-9]{1,4}\))\s*$/);
+  if (stacked) {
+    const start = index - stacked[0].length;
+    if (start >= 0 && isStructuralLabel(text, start, stacked[1])) return true;
+  }
+  const inner = label.slice(1, -1);
+  if (/^[A-Z]$/.test(inner) && /\s$/.test(before) && !/[\d.)]\s$/.test(before)) return true;
+  return false;
+}
+
+function regulatoryBlocks(rawText) {
+  const text = String(rawText || '').replace(/\r/g, '');
+  const matches = [];
+  const re = /\([A-Za-z0-9]{1,4}\)/g;
+  let found;
+  while ((found = re.exec(text))) {
+    const label = found[0];
+    if (!isStructuralLabel(text, found.index, label)) continue;
+    matches.push({index: found.index, label, end: found.index + label.length});
+  }
+  const blocks = [];
+  const stack = [];
+  let lastAlpha = '';
+  function depthFor(label) {
+    let fam = labelLevel(label);
+    if ((label === '(i)' || label === '(I)') && lastAlpha === '(h)') fam = label === '(I)' ? 'ALPHA' : 'alpha';
+    let idx = -1;
+    for (let i = stack.length - 1; i >= 0; i--) if (stack[i] === fam) { idx = i; break; }
+    if (idx >= 0) stack.length = idx;
+    const depth = stack.length;
+    stack.push(fam);
+    if (fam === 'alpha' || fam === 'ALPHA') lastAlpha = label;
+    return depth;
+  }
+  if (!matches.length) {
+    const only = text.replace(/\s+/g, ' ').trim();
+    return only ? [{label: '', text: only, depth: 0}] : [];
+  }
+  const pre = text.slice(0, matches[0].index).replace(/\s+/g, ' ').trim();
+  if (pre) blocks.push({label: '', text: pre, depth: 0});
+  matches.forEach((match, i) => {
+    const next = i + 1 < matches.length ? matches[i + 1].index : text.length;
+    const body = text.slice(match.end, next).replace(/\s+/g, ' ').trim();
+    blocks.push({label: match.label, text: body, depth: depthFor(match.label)});
+  });
+  return blocks.filter(block => block.text || block.label);
+}
+
+function blocksFragment(text) {
+  const frag = document.createDocumentFragment();
+  const blocks = regulatoryBlocks(text);
+  if (!blocks.length) return frag;
+  const wrap = document.createElement('div');
+  wrap.className = 'reg-blocks';
+  blocks.forEach(block => {
+    const row = document.createElement('div');
+    row.className = 'reg-block';
+    if (block.depth) row.style.marginLeft = Math.min(block.depth, 6) * 0.95 + 'rem';
+    if (block.label) {
+      const pill = document.createElement('span');
+      pill.className = 'plabel';
+      pill.textContent = block.label;
+      row.appendChild(pill);
+    }
+    const body = document.createElement('span');
+    body.className = 'ptext';
+    body.textContent = block.text;
+    row.appendChild(body);
+    wrap.appendChild(row);
+  });
+  frag.appendChild(wrap);
+  return frag;
+}
+
 function alignByLabel(legacyParas, rfoParas) {
   // A label can recur under different numbered sections. Never overwrite or
   // drop a paragraph just because an earlier section also used (a) or (b).
@@ -926,7 +1012,7 @@ function buildPaneBlock(row, side, regType) {
   if (row.kind === 'matched' || row.kind === 'relocated') {
     ensureDiffOps(row);
     const own = isLegacy ? row.legacy : row.rfo;
-    const sp = makeSubpara(own.label, document.createTextNode(own.text.trim()),
+    const sp = makeSubpara(own.label, blocksFragment(own.text),
                            row.kind === 'relocated' ? 'relocated' : '');
     if (row.kind === 'relocated') {
       const other = isLegacy ? row.rfo : row.legacy;
@@ -946,9 +1032,8 @@ function buildPaneBlock(row, side, regType) {
   const ownOnly = isLegacy ? 'legacy-only' : 'rfo-only';
   if (row.kind === ownOnly) {
     const own = isLegacy ? row.legacy : row.rfo;
-    const mode = isLegacy ? 'legacy-removed' : 'rfo-added';
     const cls  = isLegacy ? 'unmatched-legacy' : 'unmatched-rfo';
-    return makeSubpara(own.label, renderPlain(own.text.trim(), mode), cls);
+    return makeSubpara(own.label, blocksFragment(own.text, isLegacy ? 'rem' : 'add'), cls);
   }
   // The opposite side has the only entry — render a placeholder note.
   // Reg-aware and non-alarming: unmatched ≠ deleted (may be renumbered).
@@ -1081,6 +1166,40 @@ function renderEntry(entry) {
     wrap.appendChild(banner);
   }
 
+  if (entry.revisedStatus === 'unavailable') {
+    const grid = document.createElement('div');
+    grid.className = 'diff-grid';
+    const legacyPane = document.createElement('div');
+    legacyPane.className = 'diff-pane legacy-pane';
+    const legHdr = document.createElement('div');
+    legHdr.className = 'pane-hdr';
+    legHdr.innerHTML = REG_LABELS[regType].legacy;
+    legHdr.appendChild(makePaneEdition(entry.sourceEditions?.legacy || KB_VERSIONS[regType]?.legacy));
+    legacyPane.appendChild(legHdr);
+    const legContent = document.createElement('div');
+    legContent.className = 'pane-content';
+    legContent.appendChild(makeSubpara('', blocksFragment(entry.legacyText || ''), ''));
+    legacyPane.appendChild(legContent);
+    const rfoPane = document.createElement('div');
+    rfoPane.className = 'diff-pane rfo-pane';
+    const rfoHdr = document.createElement('div');
+    rfoHdr.className = 'pane-hdr';
+    rfoHdr.innerHTML = REG_LABELS[regType].revised;
+    rfoHdr.appendChild(makePaneEdition(entry.sourceEditions?.revised || KB_VERSIONS[regType]?.revised));
+    rfoPane.appendChild(rfoHdr);
+    const rfoContent = document.createElement('div');
+    rfoContent.className = 'pane-content';
+    const note = document.createElement('div');
+    note.className = 'unavailable-note';
+    note.textContent = entry.rfoText || 'RFO class-deviation text is not yet available.';
+    rfoContent.appendChild(note);
+    rfoPane.appendChild(rfoContent);
+    grid.appendChild(legacyPane);
+    grid.appendChild(rfoPane);
+    wrap.appendChild(grid);
+    return wrap;
+  }
+
   // Build rows
   let rows;
   if (hasFarText) {
@@ -1161,14 +1280,14 @@ function getGroupRegType(group) {
 
 const REG_LABELS = {
   far:   {legacy: '&#128308; Legacy FAR',   revised: '&#128994; RFO (eff. 17 Apr 2026)', revisedShort: 'RFO',    legacyShort: 'legacy FAR'},
-  dfars: {legacy: '&#128308; Legacy DFARS', revised: '&#128994; Revised DFARS',  revisedShort: 'Revised DFARS', legacyShort: 'legacy DFARS'},
+  dfars: {legacy: '&#128308; Codified DFARS', revised: '&#128994; RFO DFARS class deviation', revisedShort: 'RFO DFARS deviation', legacyShort: 'codified DFARS'},
   afars: {legacy: '&#128308; Legacy AFARS', revised: '&#128994; Revised AFARS',  revisedShort: 'Revised AFARS', legacyShort: 'legacy AFARS'},
 };
 
 // Fallback edition strings — overridden by kb.json meta.versions at load.
 let KB_VERSIONS = {
   far:   {legacy: 'eCFR 48 CFR · pre-overhaul', revised: 'RFO · eff. 17 Apr 2026'},
-  dfars: {legacy: 'DFARS · FY2020 edition',     revised: 'DFARS · FY2020 edition'},
+  dfars: {legacy: 'Codified DFARS · acquisition.gov', revised: 'RFO DFARS class deviation'},
   afars: {legacy: 'AFARS · rev. 11 Jul 2025',   revised: 'AFARS · rev. 11 Jul 2025'},
 };
 let KB_CURRENCY = '';
@@ -1414,7 +1533,8 @@ function showResults(entries) {
 
   // Highlight matched search terms in visible card headers
   const rawQ = document.getElementById('searchInput').value.trim();
-  const hlTerms = rawQ ? rawQ.split(/\s+/) : [];
+  const parsedQ = parseSearchQuery(rawQ);
+  const hlTerms = [...parsedQ.phrases, ...parsedQ.terms].sort((a, b) => b.length - a.length);
   if (hlTerms.length) {
     container.querySelectorAll('.card-title,.card-summary,.card-group-badge').forEach(el => highlightText(el, hlTerms));
   }
@@ -1724,29 +1844,63 @@ function buildAboutBody() {
   body.appendChild(p('Full three-way side-by-side comparison (RFO ↔ DFARS ↔ AFARS, like the DAU tool) is planned. Today, use the "Related supplements" links inside each entry to jump between a FAR section and its DFARS/AFARS counterparts.'));
 }
 
+function parseSearchQuery(raw) {
+  const phrases = [];
+  const terms = [];
+  const re = /[“"]([^”"]+)[”"]|(\S+)/g;
+  let match;
+  const source = String(raw || '');
+  while ((match = re.exec(source))) {
+    if (match[1] != null) {
+      const phrase = match[1].trim().toLowerCase().replace(/\s+/g, ' ');
+      if (phrase) phrases.push(phrase);
+    } else if (match[2]) {
+      terms.push(match[2].toLowerCase());
+    }
+  }
+  return {phrases, terms};
+}
+
+function phraseBlob(entry) {
+  if (entry._phrase) return entry._phrase;
+  entry._phrase = [
+    entry.title, entry.summary, ...(entry.keywords || []),
+    ...(entry.legacy || []).map(b => b.t), ...(entry.rfo || []).map(b => b.t),
+    entry.legacyText, entry.rfoText, entry.sourceNote, entry.supplementalText && entry.supplementalText.text
+  ].filter(Boolean).join(' ').toLowerCase().replace(/\s+/g, ' ');
+  return entry._phrase;
+}
+
 function runSearch() {
-  const raw   = document.getElementById('searchInput').value.trim();
-  const terms = raw ? raw.split(/\s+/) : [];
+  const raw = document.getElementById('searchInput').value.trim();
+  const parsed = parseSearchQuery(raw);
 
   let pool = activeRegType ? KB.filter(e => getGroupRegType(e.group) === activeRegType) : KB;
   if (activeSubpart) pool = pool.filter(e => e.id === activeSubpart);
   else if (activeGroup) pool = pool.filter(e => e.group === activeGroup);
 
-  if (!terms.length && !activeGroup && !activeSubpart) {
+  if (!parsed.phrases.length && !parsed.terms.length && !activeGroup && !activeSubpart) {
     showEmptyState();
     return;
   }
 
-  if (!terms.length) {
+  if (!parsed.phrases.length && !parsed.terms.length) {
     showResults(pool);
     return;
   }
 
-  const lowerTerms = terms.map(t => t.toLowerCase());
-  const scored = pool
-    .map(e => ({entry: e, score: scoreEntry(e, lowerTerms)}))
-    .filter(x => x.score > 0)
-    .sort((a, b) => b.score - a.score);
+  const scored = pool.map(entry => {
+    if (parsed.phrases.length && !parsed.phrases.every(phrase => phraseBlob(entry).includes(phrase))) return null;
+    const termScore = parsed.terms.length ? scoreEntry(entry, parsed.terms) : 1;
+    if (parsed.terms.length && termScore <= 0) return null;
+    let phraseScore = 0;
+    for (const phrase of parsed.phrases) {
+      if (entry._lc.title.includes(phrase)) phraseScore += 12;
+      else if (entry._lc.summary.includes(phrase)) phraseScore += 4;
+      else phraseScore += 2;
+    }
+    return {entry, score: termScore + phraseScore};
+  }).filter(Boolean).sort((a, b) => b.score - a.score);
 
   showResults(scored.map(x => x.entry));
 }
@@ -2042,7 +2196,7 @@ function initTypewriter() {
       if (sel) sel.value = '';
       buildChips();
       buildTocSelect();
-      showEmptyState();
+      runSearch();
     });
   });
 
