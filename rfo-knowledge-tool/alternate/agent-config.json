@@ -1,3 +1,10 @@
 {
-  "endpoint": "https://website-builder.tonie2609.workers.dev/api/chat"
+  "mode": "local",
+  "endpoint": "",
+  "summaryModel": {
+    "id": "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+    "weightsHost": "huggingface.co",
+    "weightsMB": 285,
+    "libraryMB": 6
+  }
 }

@@ -42,18 +42,22 @@ jobs:
       - name: Run FORGE checks
         run: |
           node tests/verify-forge-updates.mjs
-          node --test tests/forge-agent.test.mjs
+          node --test tests/forge-agent.test.mjs tests/forge-search.test.mjs tests/forge-answers.test.mjs
           mkdir -p /tmp/forge-test
           npm install --prefix /tmp/forge-test --no-save jsdom@26
           NODE_PATH=/tmp/forge-test/node_modules node tests/verify-forge-alternate.cjs
 
       - name: Stage site files
         run: |
-          mkdir -p _site/original _site/alternate
+          mkdir -p _site/original _site/alternate _site/vendor _site/alternate/vendor
           # The Alternate workspace is the site root.
           cp rfo-knowledge-tool/alternate/index.html _site/index.html
           cp rfo-knowledge-tool/alternate/app.js _site/
           cp rfo-knowledge-tool/alternate/compare-core.js _site/
+          cp rfo-knowledge-tool/alternate/search-core.js _site/
+          cp rfo-knowledge-tool/alternate/local-summary.js _site/
+          cp rfo-knowledge-tool/alternate/vendor/minisearch.js _site/vendor/
+          cp rfo-knowledge-tool/alternate/vendor/web-llm.js _site/vendor/
           cp rfo-knowledge-tool/alternate/styles.css _site/
           cp rfo-knowledge-tool/alternate/mappings.json _site/
           cp rfo-knowledge-tool/alternate/agent-config.json _site/
@@ -64,6 +68,10 @@ jobs:
           cp rfo-knowledge-tool/alternate/index.html _site/alternate/
           cp rfo-knowledge-tool/alternate/app.js _site/alternate/
           cp rfo-knowledge-tool/alternate/compare-core.js _site/alternate/
+          cp rfo-knowledge-tool/alternate/search-core.js _site/alternate/
+          cp rfo-knowledge-tool/alternate/local-summary.js _site/alternate/
+          cp rfo-knowledge-tool/alternate/vendor/minisearch.js _site/alternate/vendor/
+          cp rfo-knowledge-tool/alternate/vendor/web-llm.js _site/alternate/vendor/
           cp rfo-knowledge-tool/alternate/styles.css _site/alternate/
           cp rfo-knowledge-tool/alternate/mappings.json _site/alternate/
           cp rfo-knowledge-tool/alternate/agent-config.json _site/alternate/
