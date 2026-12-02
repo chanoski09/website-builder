@@ -1,8 +1,8 @@
 'use strict';
 // A separate scope/cache preserves the original application's offline behavior.
 // The published root keeps kb.json beside the app; /alternate/ still reads the parent copies.
-const CACHE='forgealt-v14-2026-12-02';
-const APP=['./','./index.html','./styles.css','./compare-core.js','./vendor/minisearch.js','./search-core.js','./local-summary.js','./app.js','./mappings.json','./agent-config.json'];
+const CACHE='forgealt-v15-2026-12-02';
+const APP=['./','./index.html','./about.html','./styles.css','./compare-core.js','./vendor/minisearch.js','./search-core.js','./local-summary.js','./app.js','./mappings.json','./agent-config.json'];
 const LAYOUTS=[
   [...APP,'./kb.json','./updates.json'],
   [...APP,'../kb.json','../updates.json']

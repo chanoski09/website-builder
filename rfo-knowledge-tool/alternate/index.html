@@ -23,12 +23,12 @@
   <div class="fg-sidebar-note"><div class="fg-kicker">Knowledge base</div><p class="fg-small" id="dataStatus"></p></div>
 </aside>
 <main class="fg-main" id="workspace" tabindex="-1">
-  <div id="loadError" class="fg-summary" hidden role="alert"><h1>Unable to load FORGE</h1><p id="errorText"></p><button id="retry" type="button">Retry</button><a id="originalFallback" href="original/">Open the original version</a></div>
+  <div id="loadError" class="fg-summary" hidden role="alert"><h1>Unable to load FORGE</h1><p id="errorText"></p><button id="retry" type="button">Retry</button></div>
   <section data-screen="search" hidden><h1>Search results</h1><p id="searchScope" class="fg-small"></p><nav id="searchResults" aria-label="Full-text search results"></nav></section>
   <section data-screen="resources" hidden><h1>Official resources</h1><p>Check codified regulations, agency deviations, effective dates, and applicability separately. Linked pages are live; FORGE contains stored excerpts and is not a real-time mirror.</p><div id="resourceLinks" class="fg-sourcebody"></div><p class="fg-small">Biweekly review scheduled for Sundays at 9 a.m. Central, starting October 11, 2026. A review date does not mean every section has been validated.</p></section>
   <section data-screen="compare" aria-busy="true">
     <div class="fg-breadcrumb" id="breadcrumb">Acquisition reference workspace</div>
-    <div class="fg-titlebar"><div><h1 id="entryTitle">Loading sections…</h1><span class="fg-small" id="entrySubtitle">Loading the same knowledge base used by the original version.</span></div><div class="entry-actions"><button type="button" id="save" aria-pressed="false" disabled>Save</button><button type="button" id="share" disabled>Copy link</button><button type="button" id="print" disabled>Print</button></div></div>
+    <div class="fg-titlebar"><div><h1 id="entryTitle">Loading sections…</h1><span class="fg-small" id="entrySubtitle">Loading the FORGE knowledge base.</span></div><div class="entry-actions"><button type="button" id="save" aria-pressed="false" disabled>Save</button><button type="button" id="share" disabled>Copy link</button><button type="button" id="print" disabled>Print</button></div></div>
     <div id="entrySources" class="update-links" aria-label="Official section links"></div>
     <div class="fg-summary" id="changeSummary"><h2>What changed</h2><p id="summaryText">The full reference content will appear here.</p></div>
     <div class="fg-toolbar"><div class="fg-segment" aria-label="Content detail"><button type="button" data-detail="overview" aria-pressed="true">Overview</button><button type="button" data-detail="full" aria-pressed="false">Full text</button></div><div class="fg-mode-options"><div class="fg-segment" aria-label="Comparison layout"><button type="button" data-layout="aligned" aria-pressed="true">Side by side</button><button type="button" data-layout="reading" aria-pressed="false">Reading</button></div><label class="fg-check"><input type="checkbox" id="changesOnly">Changes only</label><label class="fg-check"><input type="checkbox" id="highlight" checked>Highlight</label></div></div>
@@ -39,7 +39,7 @@
     <div id="related" class="related-links"></div>
   </section>
   <section data-screen="updates" hidden><div class="fg-breadcrumb">FORGE · Release notes</div><h1>Updates / New</h1><p class="fg-small" id="updatesDate"></p><div class="fg-updates" id="releaseNotes"></div></section>
-  <footer class="fg-bottom"><span>FORGE · FAR Overhaul Reference &amp; Guidance Engine</span><span id="ownerCredit">SFC Ho Tony, with contributions from Dr. Cindy Baker and her WarU Team</span><a id="originalLink" href="original/">Original version</a><span id="announcement" aria-live="polite"></span></footer>
+  <footer class="fg-bottom"><span>FORGE · FAR Overhaul Reference &amp; Guidance Engine</span><a href="about.html">About</a><span id="announcement" aria-live="polite"></span></footer>
 </main>
 </div>
 <dialog id="whatsNew" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle"><h2 id="whatsNewTitle">What's new</h2><p>Updates in this version of FORGE:</p><ol><li>Quoted phrase search matches exact phrases.</li><li>DFARS comparison shows Codified vs RFO class deviation side by side, and shows “Not yet available” where no deviation text exists.</li><li>Switching tabs re-runs the current search.</li><li>Long entries split into separate lettered and numbered paragraphs.</li><li>Clearer citation labels.</li><li>Ask FORGE quotes stored regulation text in the browser. It does not use an API key.</li></ol><button id="closeWhatsNew" type="button">Dismiss</button></dialog>

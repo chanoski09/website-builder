@@ -58,6 +58,7 @@ jobs:
           cp rfo-knowledge-tool/alternate/local-summary.js _site/
           cp rfo-knowledge-tool/alternate/vendor/minisearch.js _site/vendor/
           cp rfo-knowledge-tool/alternate/vendor/web-llm.js _site/vendor/
+          cp rfo-knowledge-tool/alternate/about.html _site/about.html
           cp rfo-knowledge-tool/alternate/styles.css _site/
           cp rfo-knowledge-tool/alternate/mappings.json _site/
           cp rfo-knowledge-tool/alternate/agent-config.json _site/
@@ -72,6 +73,7 @@ jobs:
           cp rfo-knowledge-tool/alternate/local-summary.js _site/alternate/
           cp rfo-knowledge-tool/alternate/vendor/minisearch.js _site/alternate/vendor/
           cp rfo-knowledge-tool/alternate/vendor/web-llm.js _site/alternate/vendor/
+          cp rfo-knowledge-tool/alternate/about.html _site/alternate/about.html
           cp rfo-knowledge-tool/alternate/styles.css _site/alternate/
           cp rfo-knowledge-tool/alternate/mappings.json _site/alternate/
           cp rfo-knowledge-tool/alternate/agent-config.json _site/alternate/
