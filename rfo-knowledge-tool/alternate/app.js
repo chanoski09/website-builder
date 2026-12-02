@@ -306,8 +306,6 @@
   $('closeWhatsNew').addEventListener('click',closeNews);news.addEventListener('keydown',trapDialog);news.addEventListener('cancel',e=>{e.preventDefault();closeNews();});guide.addEventListener('keydown',trapDialog);
   let showNews=true;try{showNews=localStorage.getItem(WHATS_NEW_KEY)!=='seen';}catch{showNews=true;}
   if(showNews)openNews();
-  function originalHref(){const path=location.pathname.replace(/index\.html$/,'');return path.endsWith('/alternate/')?'../original/':'original/';}
-  const original=originalHref();if($('originalLink'))$('originalLink').href=original;if($('originalFallback'))$('originalFallback').href=original;
   function askOpen(open){$('askPanel').hidden=!open;$('askToggle').setAttribute('aria-expanded',String(open));(open?$('askInput'):$('askToggle')).focus();}
   $('askToggle').addEventListener('click',()=>askOpen($('askPanel').hidden));$('askClose').addEventListener('click',()=>askOpen(false));$('askPanel').addEventListener('keydown',e=>{if(e.key==='Escape')askOpen(false);});
   let chatBusy = false;
