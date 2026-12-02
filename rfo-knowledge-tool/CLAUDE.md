@@ -1,9 +1,9 @@
 # FORGE — FAR Overhaul Reference & Guidance Engine
 
 ## What This Is
-A hosted single-file HTML app for the **411th Contract Support Brigade** comparing Legacy FAR, RFO, DFARS, and AFARS side-by-side with word-level diff highlighting.
+A hosted single-file HTML app comparing Legacy FAR, RFO, DFARS, and AFARS side-by-side with word-level diff highlighting.
 
-**Developed by:** SFC Ho Tony & SFC Napit Rabin — 411th CSB
+**Developed by:** SFC Ho Tony, with contributions from Dr. Cindy Baker and her WarU Team
 
 ## Working Files
 | File | Purpose |

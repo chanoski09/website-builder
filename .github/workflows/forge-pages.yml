@@ -15,6 +15,7 @@ on:
       - 'rfo-knowledge-tool/alternate/**'
       - 'tests/**'
       - 'rfo-knowledge-tool/options.html'
+      - 'rfo-knowledge-tool/original-redirect.html'
       - '.github/workflows/forge-pages.yml'
   workflow_dispatch:
 
@@ -48,15 +49,34 @@ jobs:
 
       - name: Stage site files
         run: |
-          mkdir -p _site
-          cp rfo-knowledge-tool/RFO_tool.html _site/
+          mkdir -p _site/original _site/alternate
+          # The Alternate workspace is the site root.
+          cp rfo-knowledge-tool/alternate/index.html _site/index.html
+          cp rfo-knowledge-tool/alternate/app.js _site/
+          cp rfo-knowledge-tool/alternate/compare-core.js _site/
+          cp rfo-knowledge-tool/alternate/styles.css _site/
+          cp rfo-knowledge-tool/alternate/mappings.json _site/
+          cp rfo-knowledge-tool/alternate/agent-config.json _site/
+          cp rfo-knowledge-tool/alternate/sw.js _site/
           cp rfo-knowledge-tool/kb.json _site/
           cp rfo-knowledge-tool/updates.json _site/
-          cp rfo-knowledge-tool/sw.js _site/
-          cp -R rfo-knowledge-tool/alternate _site/
-          cp rfo-knowledge-tool/options.html _site/
-          # Serve the app at the bare URL too
-          cp rfo-knowledge-tool/RFO_tool.html _site/index.html
+          # Keep the previous /alternate/ address working with the same app.
+          cp rfo-knowledge-tool/alternate/index.html _site/alternate/
+          cp rfo-knowledge-tool/alternate/app.js _site/alternate/
+          cp rfo-knowledge-tool/alternate/compare-core.js _site/alternate/
+          cp rfo-knowledge-tool/alternate/styles.css _site/alternate/
+          cp rfo-knowledge-tool/alternate/mappings.json _site/alternate/
+          cp rfo-knowledge-tool/alternate/agent-config.json _site/alternate/
+          cp rfo-knowledge-tool/alternate/sw.js _site/alternate/
+          cp rfo-knowledge-tool/alternate/*.md _site/alternate/
+          # Original version stays available, outside the main navigation.
+          cp rfo-knowledge-tool/RFO_tool.html _site/original/index.html
+          cp rfo-knowledge-tool/RFO_tool.html _site/original/RFO_tool.html
+          cp rfo-knowledge-tool/kb.json _site/original/
+          cp rfo-knowledge-tool/updates.json _site/original/
+          cp rfo-knowledge-tool/sw.js _site/original/
+          cp rfo-knowledge-tool/options.html _site/options.html
+          cp rfo-knowledge-tool/original-redirect.html _site/RFO_tool.html
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

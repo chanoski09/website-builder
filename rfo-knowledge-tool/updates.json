@@ -1,7 +1,7 @@
 {
   "meta": {
     "lastUpdated": "2026-10-01",
-    "description": "FORGE Knowledge Base — FAR vs RFO comparison entries for 411th CSB",
+    "description": "FORGE Knowledge Base — FAR vs RFO comparison entries",
     "version": "1.1",
     "entryCount": 1129,
     "versions": {
@@ -20,7 +20,7 @@
     },
     "currencyNote": "Project updated 1 October 2026. FAR/RFO text retains its existing model-deviation baseline; agency implementation dates vary. September 2026 proposed rules are tracked separately and are not treated as effective regulation. Selected DFARS cards compare codified DFARS Change 7 May 2026 on acquisition.gov with DoD RFO class-deviation attachments from the DARS index checked 1 December 2026. Sections whose deviation text was not in those attachments say not yet available. Selected AFARS/PGI entries use the Army 31 August 2026 edition, newer than the July 2025 edition still displayed on Acquisition.gov. CAS notices reflect final rules effective 1 October 2026. This review does not certify every FAR paragraph as current; verify the applicable agency deviation and official text before operational use.",
     "maintenance": {
-      "owner": "411th CSB — SFC Ho Tony & SFC Napit Rabin",
+      "owner": "SFC Ho Tony, with contributions from Dr. Cindy Baker and her WarU Team",
       "cadence": "Reviewed monthly (an automated reminder issue opens on the 1st) and on major RFO/DFARS/AFARS releases.",
       "process": "Edit kb.json for content and meta.updates for the front-page release notes. Preserve historical baseline text, cite current sources and effective dates, and keep proposed rules separate. GitHub Pages deploys on the FORGE source branch; cPanel deploys on main."
     },
@@ -787,7 +787,7 @@
       "deepLinks": [
         {
           "label": "Codified DFARS 252.204-7012",
-          "url": "https://www.acquisition.gov/dfars/252.204-7012-safeguarding-covered-defense-information-and-cyber-incident-reporting."
+          "url": "https://www.acquisition.gov/dfars/252.204-7012-safeguarding-covered-defense-information-and-cyber-incident-reporting"
         },
         {
           "label": "DARS DFARS RFO class deviations",
@@ -1302,7 +1302,7 @@
         },
         {
           "label": "Historical AFARS 5105.303",
-          "url": "https://www.acquisition.gov/afars/5105.303-announcement-contract-awards."
+          "url": "https://www.acquisition.gov/afars/5105.303-announcement-contract-awards"
         }
       ],
       "sources": [

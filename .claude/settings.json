@@ -1,7 +1,7 @@
 {
   "projects": {
     "rfo-knowledge-tool": {
-      "description": "RFO Knowledge Tool — 411th Contract Support Brigade. Single-file HTML app comparing Legacy FAR vs. RFO (Apr 2025) with word-level diff highlighting.",
+      "description": "RFO Knowledge Tool. Single-file HTML app comparing Legacy FAR vs. RFO (Apr 2025) with word-level diff highlighting.",
       "workingDirectory": "rfo-knowledge-tool",
       "primaryFile": "RFO_tool.html"
     },
