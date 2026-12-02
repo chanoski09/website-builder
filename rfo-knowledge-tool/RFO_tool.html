@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-rfo2026'; style-src 'nonce-rfo2026'; connect-src 'self'; worker-src 'self';">
-<title>FORGE — FAR Overhaul Reference & Guidance Engine | 411th CSB</title>
+<title>FORGE — FAR Overhaul Reference & Guidance Engine</title>
 <style nonce="rfo2026">
 :root {
   --primary: #002147;
@@ -431,7 +431,7 @@ kbd{display:inline-block;padding:.15rem .42rem;background:var(--bg-2);border:1px
     <div class="hdr-emblem" aria-hidden="true">&#9733;</div>
     <div class="hdr-title">
       <h1>FORGE</h1>
-      <p>FAR Overhaul Reference &amp; Guidance Engine &nbsp;&middot;&nbsp; 411th Contract Support Brigade</p>
+      <p>FAR Overhaul Reference &amp; Guidance Engine</p>
     </div>
   </div>
   <div class="hdr-right">
@@ -511,13 +511,13 @@ kbd{display:inline-block;padding:.15rem .42rem;background:var(--bg-2);border:1px
 <button class="top-btn" id="topBtn" aria-label="Back to top" aria-hidden="true" tabindex="-1">&#8593;</button>
 
 <footer>
-  <strong>FORGE</strong> &bull; FAR Overhaul Reference &amp; Guidance Engine &bull; 411th Contract Support Brigade &bull;
+  <strong>FORGE</strong> &bull; FAR Overhaul Reference &amp; Guidance Engine &bull;
   Sources: eCFR (48 C.F.R.), RFO model deviations, DFARS &amp; Army AFARS/PGI &bull;
   <em>For training — verify all citations against official sources before operational use.</em>
   &bull; <button class="footer-link" id="aboutLink" type="button">Data currency &amp; editions</button>
   <span id="footerUpdated" class="footer-updated"></span>
   <br>
-  <span class="footer-credit">Developed by SFC Ho Tony &amp; SFC Napit Rabin &mdash; 411th CSB</span>
+  <span class="footer-credit">SFC Ho Tony, with contributions from Dr. Cindy Baker and her WarU Team</span>
 </footer>
 
 <div id="kbdModal" class="kbd-modal" hidden role="dialog" aria-modal="true" aria-labelledby="kbdModalTitle">
@@ -1301,10 +1301,15 @@ let KB_RFO_SCOPE     = 'Vol. 1 · Parts 1–51';
 let KB_PART_DATES    = {};  // { "6": { issued: "…", updated: "…" }, … }
 
 // Release notes are maintained in kb.json. Build with text nodes and safe URLs.
+function updateStamp(record) {
+  const raw = (record && (record.date || record.effectiveDate || record.sourceDate)) || '';
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
 function buildUpdates(meta) {
   const section = document.getElementById('updatesSection');
   const grid = document.getElementById('updatesGrid');
-  const records = Array.isArray(meta?.updates) ? meta.updates : [];
+  const records = (Array.isArray(meta?.updates) ? meta.updates : []).slice().sort((a, b) => updateStamp(b) - updateStamp(a) || String(b.date || '').localeCompare(String(a.date || '')));
   grid.replaceChildren();
   section.hidden = !records.length;
   const date = document.getElementById('updatesDate');

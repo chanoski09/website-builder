@@ -1,7 +1,7 @@
 {
   "meta": {
     "lastUpdated": "2026-05-21",
-    "description": "FORGE Knowledge Base — FAR vs RFO comparison entries for 411th CSB",
+    "description": "FORGE Knowledge Base — FAR vs RFO comparison entries",
     "version": "1.0",
     "entryCount": 1126,
     "versions": {
@@ -20,7 +20,7 @@
     },
     "currencyNote": "The Revolutionary FAR Overhaul (RFO) is effective 17 Apr 2026 for Volume 1 (Parts 1–51). Individual Parts may be issued or amended on different dates — each entry shows that Part’s issuance and last-updated date, sourced from acquisition.gov’s FAR Part & Deviation Guide. Always verify against acquisition.gov before operational use.",
     "maintenance": {
-      "owner": "411th CSB — SFC Ho Tony & SFC Napit Rabin",
+      "owner": "SFC Ho Tony, with contributions from Dr. Cindy Baker and her WarU Team",
       "cadence": "Reviewed monthly (an automated reminder issue opens on the 1st) and on major RFO/DFARS/AFARS releases.",
       "process": "Edit kb.json, commit to the repo, and the site auto-redeploys. Each entry cites its source edition."
     },

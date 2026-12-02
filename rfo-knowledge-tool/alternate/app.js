@@ -270,10 +270,16 @@
     const related=state.entries.filter(x=>x.id!==e.id&&regType(x)!==regType(e)&&sectionNumber(x)&&partOf(x)===stem).slice(0,5);
     if(related.length){$('related').append(element('span','fg-small','Related part topics:'));related.forEach(x=>{const b=element('button','',x.title);b.type='button';b.addEventListener('click',()=>openEntry(x.id,true));$('related').append(b);});}
   }
+  function updateStamp(note) {
+    const raw = note.date || note.effectiveDate || note.sourceDate || '';
+    const parsed = Date.parse(raw);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
   function renderUpdates() {
-    $('releaseNotes').replaceChildren();const release=element('article','fg-update');release.append(element('h2','','October 9 — Search, guide, and official resources'),element('p','','Search now shows highlighted matches from stored text across FORGE. Added a first-use guide, clearer light/dark controls, DARS resources, section source links, and the no-token Ask FORGE database finder. Biweekly resource review scheduled; no regulatory text was revalidated in this interface release.'));$('releaseNotes').append(release);$('updatesDate').textContent='Stored text review: '+(state.meta.lastUpdated||'See source notes')+(state.meta.resourceReview?' · Resource check: '+state.meta.resourceReview.checkedOn+' ('+state.meta.resourceReview.status+')':'');
-    for (const note of state.meta.updates||[]) {
-      const article=element('article','fg-update'); const meta=element('div','fg-update-meta');meta.append(element('span','fg-state '+(note.status==='proposed'?'fg-proposed':note.status==='effective'?'fg-effective':''),note.status==='proposed'?'Proposed — not final':note.status==='effective'?'Effective source':note.status==='model-deviation'?'Model deviation — agency adoption required':note.status==='review-partial'?'Partial source review':note.status==='guidance'?'Non-regulatory guidance':'Project update'),element('span','',note.effectiveDate?'Effective '+note.effectiveDate:note.sourceDate?'Source '+note.sourceDate:note.date||''));
+    $('releaseNotes').replaceChildren();$('updatesDate').textContent='Stored text review: '+(state.meta.lastUpdated||'See source notes')+(state.meta.resourceReview?' · Resource check: '+state.meta.resourceReview.checkedOn+' ('+state.meta.resourceReview.status+')':'');
+    const notes = [{id:'interface-2026-10-09',date:'2026-10-09',status:'project',title:'October 9 — Search, guide, and official resources',summary:'Search now shows highlighted matches from stored text across FORGE. Added a first-use guide, clearer light/dark controls, DARS resources, section source links, and the no-token Ask FORGE database finder. Biweekly resource review scheduled; no regulatory text was revalidated in this interface release.'},...(state.meta.updates||[])].sort((a,b)=>updateStamp(b)-updateStamp(a)||String(b.date||'').localeCompare(String(a.date||'')));
+    for (const note of notes) {
+      const article=element('article','fg-update'); article.dataset.date=note.date||note.effectiveDate||note.sourceDate||''; const meta=element('div','fg-update-meta');meta.append(element('span','fg-state '+(note.status==='proposed'?'fg-proposed':note.status==='effective'?'fg-effective':''),note.status==='proposed'?'Proposed — not final':note.status==='effective'?'Effective source':note.status==='model-deviation'?'Model deviation — agency adoption required':note.status==='review-partial'?'Partial source review':note.status==='guidance'?'Non-regulatory guidance':'Project update'),element('span','',note.effectiveDate?'Effective '+note.effectiveDate:note.sourceDate?'Source '+note.sourceDate:note.date||''));
       article.append(meta,element('h2','',note.title),element('p','',note.summary));
       if(note.details?.length){const d=element('details');d.append(element('summary','','Details'));const list=element('ul');note.details.forEach(text=>list.append(element('li','',text)));d.append(list);article.append(d);}
       const links=element('div','update-links');(note.links||[]).forEach(s=>{const a=link(s.label,s.url);if(a)links.append(a);});article.append(links);
@@ -283,7 +289,10 @@
   async function load() {
     $('loadError').hidden=true;document.querySelector('[data-screen=compare]').setAttribute('aria-busy','true');
     try {
-      const responses=await Promise.all([fetch('../kb.json',{cache:'no-cache'}),fetch('../updates.json',{cache:'no-cache'}),fetch('./mappings.json',{cache:'no-cache'})]);
+      async function fetchFirst(urls){let last;for(const url of urls){try{const response=await fetch(url,{cache:'no-cache'});if(response.ok)return response;last=response;}catch{last=null;}}return last||{ok:false};}
+      const inAlternate=location.pathname.replace(/index\.html$/,'').endsWith('/alternate/');
+      const dataUrl=name=>inAlternate?['../'+name,'./'+name]:['./'+name,'../'+name];
+      const responses=await Promise.all([fetchFirst(dataUrl('kb.json')),fetchFirst(dataUrl('updates.json')),fetchFirst(dataUrl('mappings.json'))]);
       if(responses.some(r=>!r.ok))throw new Error('Knowledge-base request failed. Check your connection and retry.');
       const [base,updates,mappings]=await Promise.all(responses.map(r=>r.json()));
       if(!Array.isArray(base.entries)||!Array.isArray(updates.entries)||!updates.meta)throw new Error('Invalid knowledge-base format.');
@@ -297,7 +306,7 @@
     } catch(error) {$('loadError').hidden=false;$('errorText').textContent=error.message;all('[data-screen]').forEach(e=>e.hidden=true);$('resultCount').textContent='Data unavailable';announce('Unable to load knowledge base.');}
   }
   try {const stored=JSON.parse(localStorage.getItem('forge-alt-saved')||'[]');if(Array.isArray(stored))state.saved=new Set(stored.filter(x=>typeof x==='string'));const theme=localStorage.getItem('forge-alt-theme');if(['light','dark'].includes(theme))document.documentElement.dataset.theme=theme;} catch { /* Storage is optional. */ }
-  all('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+  all('[data-page]').forEach(b=>b.addEventListener('click',()=>{if($('search').value.trim())search(false);showPage(b.dataset.page==='compare'&&$('search').value.trim()?'search':b.dataset.page);}));
   all('[data-detail]').forEach(b=>b.addEventListener('click',()=>{state.detail=b.dataset.detail;renderEntry();}));all('[data-layout]').forEach(b=>b.addEventListener('click',()=>{state.layout=b.dataset.layout;renderEntry();}));
   ['changesOnly','highlight'].forEach(id=>$(id).addEventListener('change',renderEntry));
   let searchTimer;$('search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{$('reg').value='all';$('group').value='';$('savedOnly').checked=false;buildGroups();search();if($('search').value.trim())showPage('search');else showPage('compare');},120);});$('reg').addEventListener('change',()=>{$('group').value='';buildGroups();search();});$('group').addEventListener('change',()=>search());$('savedOnly').addEventListener('change',()=>search());
@@ -307,15 +316,24 @@
   $('share').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(location.href);announce('Section link copied.');}catch{announce('Copy is unavailable. Select and copy the address-bar link.');}});$('print').addEventListener('click',()=>window.print());
   $('theme').addEventListener('click',()=>{const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'light':'dark';try{localStorage.setItem('forge-alt-theme',document.documentElement.dataset.theme);}catch{}announce('Switched to '+document.documentElement.dataset.theme+' theme.');});
   $('retry').addEventListener('click',()=>{showPage('compare');load();});window.addEventListener('hashchange',()=>{try{openEntry(decodeURIComponent(location.hash.slice(1)));}catch{}});
-  document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('search').focus();}});
+  document.addEventListener('keydown',e=>{if(e.key==='/'&&!document.querySelector('dialog[open]')&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('search').focus();}});
   function syncTheme(){const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&window.matchMedia('(prefers-color-scheme: dark)').matches);$('theme').textContent=dark?'☀ Switch to Light':'☾ Switch to Dark';$('theme').setAttribute('aria-label',$('theme').textContent);}
   $('theme').addEventListener('click',syncTheme);syncTheme();
   RESOURCES.forEach(r=>{const a=link(r.label,r.url);if(a)$('resourceLinks').append(a);});
   const guide=$('welcome');let guideFocus;
-  function openGuide(){guideFocus=document.activeElement;if(guide.showModal)guide.showModal();else guide.setAttribute('open','');$('startGuide').focus();}
-  function closeGuide(){if(guide.close)guide.close();else guide.removeAttribute('open');try{localStorage.setItem('forge-alt-guide-v1','seen');}catch{}guideFocus?.focus();}
+  function openGuide(){if(news.open||news.hasAttribute('open'))return;guideFocus=document.activeElement;if(guide.showModal)guide.showModal();else guide.setAttribute('open','');$('startGuide').focus();}
+  function closeGuide(){if(!guide.open&&!guide.hasAttribute('open'))return;if(guide.close)guide.close();else guide.removeAttribute('open');try{localStorage.setItem('forge-alt-guide-v1','seen');}catch{}guideFocus?.focus();}
   $('help').addEventListener('click',openGuide);$('closeGuide').addEventListener('click',closeGuide);$('startGuide').addEventListener('click',closeGuide);guide.addEventListener('cancel',e=>{e.preventDefault();closeGuide();});
-  try{if(localStorage.getItem('forge-alt-guide-v1')!=='seen')openGuide();}catch{openGuide();}
+  const news=$('whatsNew');const WHATS_NEW_KEY='forge-whatsnew-2026-12';let newsFocus;
+  function focusable(root){return [...root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(el=>!el.disabled);}
+  function trapDialog(event){if(event.key!=='Tab')return;const items=focusable(event.currentTarget);if(!items.length)return;const first=items[0],last=items[items.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
+  function openNews(){newsFocus=document.activeElement;if(news.showModal)news.showModal();else news.setAttribute('open','');$('closeWhatsNew').focus();}
+  function closeNews(){if(!news.open&&!news.hasAttribute('open'))return;if(news.close)news.close();else news.removeAttribute('open');try{localStorage.setItem(WHATS_NEW_KEY,'seen');}catch{}const back=newsFocus;newsFocus=null;if(back&&back.focus)back.focus();try{if(localStorage.getItem('forge-alt-guide-v1')!=='seen')openGuide();}catch{openGuide();}}
+  $('closeWhatsNew').addEventListener('click',closeNews);news.addEventListener('keydown',trapDialog);news.addEventListener('cancel',e=>{e.preventDefault();closeNews();});guide.addEventListener('keydown',trapDialog);
+  let showNews=true;try{showNews=localStorage.getItem(WHATS_NEW_KEY)!=='seen';}catch{showNews=true;}
+  if(showNews)openNews();else{try{if(localStorage.getItem('forge-alt-guide-v1')!=='seen')openGuide();}catch{openGuide();}}
+  function originalHref(){const path=location.pathname.replace(/index\.html$/,'');return path.endsWith('/alternate/')?'../original/':'original/';}
+  const original=originalHref();if($('originalLink'))$('originalLink').href=original;if($('originalFallback'))$('originalFallback').href=original;
   function askOpen(open){$('askPanel').hidden=!open;$('askToggle').setAttribute('aria-expanded',String(open));(open?$('askInput'):$('askToggle')).focus();}
   $('askToggle').addEventListener('click',()=>askOpen($('askPanel').hidden));$('askClose').addEventListener('click',()=>askOpen(false));$('askPanel').addEventListener('keydown',e=>{if(e.key==='Escape')askOpen(false);});
   let agentEndpoint='',chat=[],chatBusy=false,agentBlocked=false;
