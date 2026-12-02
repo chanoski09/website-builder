@@ -5,25 +5,9 @@
   const state = {entries: [], byId: new Map(), meta: {}, entry: null, detail: 'overview', layout: 'aligned', page: 0, results: [], saved: new Set()};
   const PAGE_SIZE = 20;
   const LABELS = {far: ['Legacy FAR', 'RFO model deviation'], dfars: ['Codified DFARS', 'RFO DFARS class deviation'], afars: ['Legacy AFARS', 'Revised AFARS / PGI'], cas: ['Historical CAS baseline', 'CAS final rule notice']};
-  // Clause replacements stated in the OPM Part 40 class deviation dated May 20, 2026, on acquisition.gov. A card is linked only when its title is that new clause.
-  const SOURCED_RENUMBERS = [
-    {from:'52.204-21', toId:'far-52-240-93', toLabel:'52.240-93', note:'OPM class deviation dated May 20, 2026, on acquisition.gov, states: New clause 52.240-93, Basic Safeguarding of Covered Contractor Information Systems, replaces 52.204-21.'},
-    {from:'52.204-2', toId:'far-52-240-92', toLabel:'52.240-92', note:'The same OPM deviation states: New clause 52.240-92, Security Requirements, replaces 52.204-2.'},
-    {from:'52.204-23', toId:'far-52-240-91', toLabel:'52.240-91', note:'The same OPM deviation states: New clause 52.240-91, Security Prohibitions and Exclusions, replaces 52.204-23.'},
-    {from:'52.204-25', toId:'far-52-240-91', toLabel:'52.240-91', note:'The same OPM deviation states: New clause 52.240-91, Security Prohibitions and Exclusions, replaces 52.204-25.'},
-    {from:'52.204-27', toId:'far-52-240-91', toLabel:'52.240-91', note:'The same OPM deviation states: New clause 52.240-91, Security Prohibitions and Exclusions, replaces 52.204-27.'},
-    {from:'52.204-28', toId:'far-52-240-91', toLabel:'52.240-91', note:'The same OPM deviation states: New clause 52.240-91, Security Prohibitions and Exclusions, replaces 52.204-28.'},
-    {from:'52.204-30', toId:'far-52-240-91', toLabel:'52.240-91', note:'The same OPM deviation states: New clause 52.240-91, Security Prohibitions and Exclusions, replaces 52.204-30.'},
-    {from:'52.225-13', toId:'far-52-240-91', toLabel:'52.240-91', note:'The same OPM deviation states: New clause 52.240-91, Security Prohibitions and Exclusions, replaces 52.225-13.'},
-    {from:'52.240-1', toId:'far-52-240-91', toLabel:'52.240-91', note:'The same OPM deviation states: New clause 52.240-91, Security Prohibitions and Exclusions, replaces 52.240-1.'},
-    {from:'52.204-24', toId:'', toLabel:'52.240-90', note:'The same OPM deviation states: New provision 52.240-90, Security Prohibitions and Exclusions Representations and Certifications, replaces 52.204-24. This corpus has no card with that provision title.'},
-    {from:'52.204-26', toId:'', toLabel:'52.240-90', note:'The same OPM deviation states: New provision 52.240-90 replaces 52.204-26. This corpus has no card with that provision title.'},
-    {from:'52.204-29', toId:'', toLabel:'52.240-90', note:'The same OPM deviation states: New provision 52.240-90 replaces 52.204-29. This corpus has no card with that provision title.'},
-    {from:'52.225-20', toId:'', toLabel:'52.240-90', note:'The same OPM deviation states: New provision 52.240-90 replaces 52.225-20. This corpus has no card with that provision title.'},
-    {from:'52.225-25', toId:'', toLabel:'52.240-90', note:'The same OPM deviation states: New provision 52.240-90 replaces 52.225-25. This corpus has no card with that provision title.'}
-  ];
-  function clauseTokens(raw){return String(raw||'').match(/\d+\.\d+(?:-\d+)?/g)||[];}
-  function renumbersFor(raw){const tokens=new Set(clauseTokens(raw));return SOURCED_RENUMBERS.filter(r=>tokens.has(r.from));}
+  const renumbersFor = raw => ForgeSearch.renumbersFor(raw);
+  const queryParts = raw => ForgeSearch.queryParts(raw);
+  const excerpt = (entry, query) => ForgeSearch.excerpt(entry, query);
   const element = (tag, cls, text) => {const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e;};
   const regType = e => e.title.startsWith('CAS') ? 'cas' : e.group.startsWith('DFARS') ? 'dfars' : e.group.startsWith('AFARS') ? 'afars' : 'far';
   const clean = text => stripMarkers(String(text || ''));
@@ -47,71 +31,6 @@
     groups.sort((a,b) => a.localeCompare(b, undefined, {numeric:true})).forEach(g => $('group').add(new Option(g, g)));
     if (groups.includes(previous)) $('group').value = previous;
   }
-  function searchFields(e) {
-    return [{label:'Title',text:e.title},{label:'Summary',text:e.summary},...['legacy','rfo'].flatMap(side=>(e[side]||[]).map(x=>({label:side==='legacy'?'Legacy overview':'Revised overview',text:x.t}))),{label:'Legacy source text',text:e.legacyText},{label:'Revised source text',text:e.rfoText},{label:e.supplementalText?.label||'Supplementary procedure',text:e.supplementalText?.text},{label:'Source note',text:e.sourceNote}].filter(x=>validText(x.text));
-  }
-  function parseSearchQuery(raw) {
-    const phrases = [], terms = [];
-    const re = /[“"]([^”"]+)[”"]|(\S+)/g;
-    let match;
-    while ((match = re.exec(String(raw || '')))) {
-      if (match[1] != null) {
-        const phrase = match[1].trim().toLowerCase().replace(/\s+/g, ' ');
-        if (phrase) phrases.push(phrase);
-      } else if (match[2]) terms.push(match[2].toLowerCase());
-    }
-    return {phrases, terms};
-  }
-  function queryParts(raw) {
-    const parsed = parseSearchQuery(raw);
-    return [...parsed.phrases, ...parsed.terms];
-  }
-  function queryMatches(e, raw) {
-    const parsed = parseSearchQuery(raw);
-    const blob = e.searchText.replace(/\s+/g, ' ');
-    if(renumbersFor(raw).some(r=>r.toId&&r.toId===e.id))return true;
-    return parsed.phrases.every(phrase => blob.includes(phrase)) && parsed.terms.every(term => e.searchText.includes(term));
-  }
-  function rankScore(e, raw){
-    const parsed=parseSearchQuery(raw);
-    const phrases=parsed.phrases.map(p=>p.replace(/\s+/g,' '));
-    const terms=parsed.terms;
-    const title=(e.title||'').toLowerCase();
-    const summary=(e.summary||'').toLowerCase();
-    const number=(sectionNumber(e)||'').toLowerCase();
-    const tokens=new Set(clauseTokens(raw.toLowerCase()));
-    const blob=((e.legacyText||'')+' '+(e.rfoText||'')+' '+(e.legacy||[]).map(x=>x.t).join(' ')+' '+(e.rfo||[]).map(x=>x.t).join(' ')).toLowerCase().replace(/\s+/g,' ');
-    let score=0;
-    if(number&&(tokens.has(number)||phrases.some(p=>p===number)||terms.some(t=>t===number)))score+=100;
-    if(renumbersFor(raw).some(r=>r.toId===e.id))score+=90;
-    const definitionHit=phrases.some(p=>blob.includes(p+' means'))||(terms.length&&blob.includes(terms.join(' ')+' means'));
-    if(definitionHit)score+=60;
-    if(phrases.some(p=>title.includes(p))||(terms.length&&title.includes(terms.join(' '))))score+=20;
-    if(phrases.some(p=>summary.includes(p))||(terms.length&&summary.includes(terms.join(' '))))score+=5;
-    return score;
-  }
-  function excerpt(e, query) {
-    const parsed = parseSearchQuery(query);
-    const parts = queryParts(query);
-    const has = (field, needle) => field.text.toLowerCase().replace(/\s+/g, ' ').includes(needle);
-    const fields = searchFields(e);
-    const defines = x => {const n=x.text.toLowerCase().replace(/\s+/g,' ');return parsed.phrases.some(p=>n.includes(p+' means'))||(parsed.terms.length&&n.includes(parsed.terms.join(' ')+' means'));};
-    const joined = parsed.terms.join(' ');
-    const field = fields.find(defines)
-      || fields.find(x => joined && has(x, joined))
-      || fields.find(x => parsed.phrases.every(p => has(x, p)) && parsed.terms.every(t => has(x, t)))
-      || fields.find(x => parsed.phrases.every(p => has(x, p)))
-      || fields.find(x => parts.some(t => has(x, t)));
-    if (!field) return null;
-    const text = clean(field.text).replace(/\s+/g, ' ');
-    const lowered = text.toLowerCase();
-    const phrase = [...parsed.phrases, joined].filter(Boolean).sort((a,b)=>b.length-a.length).find(t=>lowered.includes(t));
-    const needle = phrase || [...parsed.phrases, ...parsed.terms].sort((a, b) => b.length - a.length).find(t => lowered.includes(t)) || '';
-    const i = Math.max(0, lowered.indexOf(needle));
-    const start = Math.max(0, i - 100);
-    const end = Math.min(text.length, i + needle.length + 100);
-    return {label: field.label, text: (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '')};
-  }
   function highlighted(text,query) {
     const span=element('span');const terms=queryParts(query).sort((a,b)=>b.length-a.length);
     if(!terms.length){span.textContent=text;return span;}
@@ -126,8 +45,12 @@
   function search(resetPage = true) {
     if (resetPage) state.page = 0;
     const rawQuery = $('search').value.trim();
-    state.results = state.entries.filter(e => ($('reg').value === 'all' || regType(e) === $('reg').value) && (!$('group').value || e.group === $('group').value) && (!$('savedOnly').checked || state.saved.has(e.id)) && queryMatches(e, rawQuery));
-    state.results.sort((a,b) => {if(!rawQuery)return 0;return rankScore(b, rawQuery)-rankScore(a, rawQuery);});
+    const allowed = state.entries.filter(e => ($('reg').value === 'all' || regType(e) === $('reg').value) && (!$('group').value || e.group === $('group').value) && (!$('savedOnly').checked || state.saved.has(e.id)));
+    if (!rawQuery) state.results = allowed;
+    else {
+      const allow = new Set(allowed.map(e => e.id));
+      state.results = ForgeSearch.searchEntries(state.entries, rawQuery).filter(e => allow.has(e.id));
+    }
     state.page = Math.max(0, Math.min(state.page, Math.ceil(state.results.length/PAGE_SIZE)-1)); renderList();
   }
   function renderList() {
@@ -348,7 +271,7 @@
       const [base,updates,mappings]=await Promise.all(responses.map(r=>r.json()));
       if(!Array.isArray(base.entries)||!Array.isArray(updates.entries)||!updates.meta)throw new Error('Invalid knowledge-base format.');
       const map=new Map(base.entries.map(e=>[e.id,e]));updates.entries.forEach(e=>map.set(e.id,e));for(const [id,patch] of Object.entries(mappings.entries||{})){if(map.has(id))map.set(id,{...map.get(id),...patch});}state.entries=[...map.values()];state.byId=map;state.meta={...updates.meta,resourceReview:mappings.resourceReview,updates:[...(mappings.updates||[]),...(updates.meta.updates||[]).filter(note=>!(mappings.updates||[]).some(override=>override.id===note.id))]};
-      state.entries.forEach(e=>{e.summary=e.summary||'';e.searchText=[...searchFields(e).map(x=>x.text),e.group,...e.keywords||[]].filter(Boolean).join(' ').toLowerCase();});
+      ForgeSearch.prepareEntries(state.entries);
       $('dataStatus').textContent=state.entries.length.toLocaleString()+' sections · reviewed '+state.meta.lastUpdated;
       buildGroups();search();renderUpdates();
       let id;try{id=decodeURIComponent(location.hash.slice(1));}catch{id='';}
@@ -387,24 +310,104 @@
   const original=originalHref();if($('originalLink'))$('originalLink').href=original;if($('originalFallback'))$('originalFallback').href=original;
   function askOpen(open){$('askPanel').hidden=!open;$('askToggle').setAttribute('aria-expanded',String(open));(open?$('askInput'):$('askToggle')).focus();}
   $('askToggle').addEventListener('click',()=>askOpen($('askPanel').hidden));$('askClose').addEventListener('click',()=>askOpen(false));$('askPanel').addEventListener('keydown',e=>{if(e.key==='Escape')askOpen(false);});
-  let agentEndpoint='',chat=[],chatBusy=false,agentBlocked=false;
-  function scrollChat(){$('askBody').scrollTop=$('askBody').scrollHeight;}
+  let chatBusy = false;
+  const DISCLAIMER = ForgeSearch.DISCLAIMER;
+  function scrollChat(block){const latest=$('askResults').lastElementChild;if(latest)latest.scrollIntoView({block:block||'start',inline:'nearest'});else $('askBody').scrollTop=$('askBody').scrollHeight;}
   all('[data-ask-prompt]').forEach(b=>b.addEventListener('click',()=>{$('askInput').value=b.dataset.askPrompt;$('askInput').dispatchEvent(new Event('input'));$('askInput').focus();}));
   $('askInput').addEventListener('input',()=>{$('askInput').style.height='56px';$('askInput').style.height=Math.min(120,Math.max(56,$('askInput').scrollHeight))+'px';});
-  $('askInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!chatBusy&&agentEndpoint)$('askForm').requestSubmit();}});
-  async function connectAgent(){try{const r=await fetch('./agent-config.json',{cache:'no-cache'});if(!r.ok)throw new Error();const config=await r.json();if(!config.endpoint){$('askStatus').textContent='AI activation pending: the secure backend is not connected yet.';return;}const endpoint=new URL(config.endpoint);if(endpoint.protocol!=='https:')throw new Error();agentEndpoint=endpoint.href;$('askSend').disabled=false;$('askConnection').textContent='Connected';$('askConnection').dataset.state='connected';$('askStatus').textContent='Ask a question to get started. Answers include FORGE sources.';}catch{$('askStatus').textContent='AI service configuration is unavailable.';}}
-  function chatMessage(role,text){$('askWelcome').hidden=true;const message=element('article','chat-message '+role);message.append(element('strong','',role==='user'?'You':'Ask FORGE'),element('p','',text));$('askResults').append(message);message.scrollIntoView({block:'nearest'});return message;}
-  $('askReset').addEventListener('click',()=>{if(chatBusy)return;chat=[];$('askResults').replaceChildren();$('askWelcome').hidden=false;$('askInput').value='';$('askInput').style.height='56px';$('askInput').focus();});
-  $('askForm').addEventListener('submit',async e=>{e.preventDefault();const question=$('askInput').value.trim();if(!agentEndpoint||chatBusy||agentBlocked||!question)return;chatBusy=true;$('askTyping').hidden=false;$('askConnection').textContent='Reading sources';$('askSend').disabled=true;$('askReset').disabled=true;chatMessage('user',question);$('askInput').value='';$('askInput').style.height='56px';scrollChat();$('askStatus').textContent='Reviewing FORGE sources and preparing an answer…';
-    const messages=[...chat,{role:'user',content:question}].slice(-9);const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),120000);
-    try{const r=await fetch(agentEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,sectionId:state.entry?.id}),signal:controller.signal});const result=await r.json();if(!r.ok){const error=new Error(result.error||'AI service unavailable.');error.code=result.code;throw error;}if(typeof result.answer!=='string'||!Array.isArray(result.sources))throw new Error('Invalid AI response.');const message=chatMessage('assistant',result.answer);const sources=element('div','chat-sources');if(result.sources.length)sources.append(element('span','','Sources for this answer'));for(const source of result.sources){if(typeof source.id!=='string'||!state.byId.has(source.id))continue;const b=element('button','',state.byId.get(source.id).title);b.type='button';b.addEventListener('click',()=>{state.detail='full';openEntry(source.id,true);});sources.append(b);}message.append(sources);$('askConnection').textContent='Connected';chat=[...messages,{role:'assistant',content:result.answer.slice(0,3000)}].slice(-8);$('askStatus').textContent='Answer based on stored FORGE sources · review '+(result.reviewed||'date unavailable')+'. Verify official applicability.';
-     }catch(error){const message=chatMessage('assistant',error.name==='AbortError'?'That took a little too long. Please try again.':error.message);message.classList.add('error');
-      agentBlocked=['AI_CREDITS','AI_QUOTA','AI_AUTH','AI_ACCESS','AI_REQUEST_REJECTED'].includes(error.code);
-      const retry=element('button','chat-retry',agentBlocked?'Browse FORGE sections':'Try again');retry.type='button';retry.addEventListener('click',()=>{if(chatBusy)return;if(agentBlocked){askOpen(false);$('search').focus();return;}$('askInput').value=question;$('askForm').requestSubmit();});message.append(retry);
-      $('askConnection').textContent=agentBlocked?'AI replies paused':error.code==='AI_BUSY'?'Try again shortly':'Service needs attention';$('askConnection').dataset.state=agentBlocked?'paused':error.code==='AI_BUSY'?'busy':'error';
-      $('askStatus').textContent=agentBlocked?'AI replies need the site owner’s attention. Search and comparison still work. Refresh after the account is updated.':error.code==='AI_BUSY'?'The AI service is busy. Your question is saved above; retry shortly.':'No answer completed. Check the message above before retrying.';
-    }finally{clearTimeout(timer);$('askTyping').hidden=true;chatBusy=false;scrollChat();$('askSend').disabled=agentBlocked;$('askReset').disabled=false;$('askInput').focus();}
+  $('askInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!chatBusy)$('askForm').requestSubmit();}});
+  function chatMessage(role){$('askWelcome').hidden=true;const message=element('article','chat-message '+role);message.tabIndex=-1;message.append(element('strong','',role==='user'?'You':'Ask FORGE'));$('askResults').append(message);return message;}
+  function renderPassages(message, result){
+    if(!result.passages.length){message.append(element('p','', 'No stored passage matched that question. Try a section number or fewer words.'));return;}
+    const list=element('div','chat-sources');
+    list.append(element('span','','Quoted passages'));
+    for(const passage of result.passages){
+      const card=element('blockquote','passage');
+      card.append(element('p','passage-cite',passage.citation));
+      card.append(element('p','passage-text',passage.text));
+      if(passage.versionNote)card.append(element('p','passage-version',passage.versionNote));
+      const actions=element('div','passage-actions');
+      const open=element('button','','Open in reader');open.type='button';open.addEventListener('click',()=>{state.detail='full';openEntry(passage.entryId,true);});
+      actions.append(open, copyCiteButton(passage.citation));
+      card.append(actions);
+      list.append(card);
+    }
+    message.append(list);
+  }
+  $('askReset').addEventListener('click',()=>{if(chatBusy)return;$('askResults').replaceChildren();$('askWelcome').hidden=false;$('askInput').value='';$('askInput').style.height='56px';$('askInput').focus();});
+  function paint(){return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));}
+  $('summaryToggle').addEventListener('change',async()=>{
+    const on=$('summaryToggle').checked;
+    $('summaryToggle').setAttribute('aria-checked',String(on));
+    if(!on){ForgeSummary.cancel();$('summaryProgress').hidden=true;return;}
+    $('summaryProgress').hidden=false;
+    $('summaryProgress').textContent=ForgeSummary.sizeNotice();
+    await paint();
+    try{
+      await ForgeSummary.load(report=>{$('summaryProgress').textContent=report.text;});
+      if($('summaryToggle').checked)$('summaryProgress').textContent='On-device summary is ready. It uses only the passages quoted for your question.';
+    }catch(error){
+      $('summaryToggle').checked=false;$('summaryToggle').setAttribute('aria-checked','false');
+      $('summaryProgress').textContent='The model did not load. Quoted answers still work. '+(error&&error.message?error.message:'');
+    }
   });
-  connectAgent();
+  async function setupSummary(){
+    $('askSend').disabled=false;
+    $('askConnection').textContent='Quoted answers';
+    $('askConnection').dataset.state='connected';
+    $('askStatus').textContent=DISCLAIMER;
+    let config={};
+    try{const response=await fetch('./agent-config.json',{cache:'no-cache'});if(response.ok)config=await response.json();}catch{config={};}
+    if(config.summaryModel)ForgeSummary.configure(config.summaryModel);
+    const support=await ForgeSummary.detect();
+    $('summaryToggle').disabled=!support.ok;
+    $('summaryToggle').setAttribute('aria-disabled',String(!support.ok));
+    $('summarySupport').textContent=support.ok?ForgeSummary.sizeNotice():support.reason;
+  }
+  $('askForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const question=$('askInput').value.trim();
+    if(chatBusy||!question)return;
+    chatBusy=true;$('askTyping').hidden=false;$('askSend').disabled=true;$('askReset').disabled=true;
+    const you=chatMessage('user');you.append(element('p','',question));
+    $('askInput').value='';$('askInput').style.height='56px';scrollChat();
+    $('askStatus').textContent='Quoting stored FORGE text…';
+    try{
+      if(!state.entries.length)throw new Error('The knowledge base is still loading.');
+      const result=ForgeSearch.extractiveAnswer(state.entries, question);
+      const message=chatMessage('assistant');
+      message.append(element('p','answer-note',result.disclaimer));
+      let summaryBox=null;
+      if($('summaryToggle').checked && !$('summaryToggle').disabled){
+        summaryBox=element('div','ai-summary');
+        summaryBox.append(element('strong','','AI summary — may contain errors'));
+        summaryBox.append(element('p','', 'Generated on this device from the quoted passages only. It is not regulatory text.'));
+        const live=element('p','summary-live','Preparing the on-device summary…');
+        summaryBox.append(live);
+        message.append(summaryBox);
+      }
+      renderPassages(message, result);
+      $('askStatus').textContent=DISCLAIMER;
+      message.focus();
+      if(summaryBox){
+        try{
+          const text=await ForgeSummary.summarize(question, result.passages, report=>{$('summaryProgress').hidden=false;$('summaryProgress').textContent=report.text;});
+          if($('summaryToggle').checked && summaryBox.querySelector('.summary-live')){
+            summaryBox.querySelector('.summary-live').textContent=text || 'The model did not return a summary. Use the quoted passages below.';
+          }
+        }catch(error){
+          const live=summaryBox&&summaryBox.querySelector('.summary-live');
+          if($('summaryToggle').checked && live)live.textContent='The on-device summary stopped. Use the quoted passages below. '+(error&&error.message?error.message:'');
+        }
+      }
+    }catch(error){
+      const message=chatMessage('assistant');message.classList.add('error');message.append(element('p','',error.message||'No quoted answer was produced.'));
+      $('askStatus').textContent=DISCLAIMER;
+      message.focus();
+    }finally{
+      $('askTyping').hidden=true;chatBusy=false;scrollChat();$('askSend').disabled=false;$('askReset').disabled=false;
+    }
+  });
+  setupSummary();
   load();if('serviceWorker'  in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();

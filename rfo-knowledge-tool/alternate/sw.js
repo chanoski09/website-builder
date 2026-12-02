@@ -1,10 +1,11 @@
 'use strict';
 // A separate scope/cache preserves the original application's offline behavior.
 // The published root keeps kb.json beside the app; /alternate/ still reads the parent copies.
-const CACHE='forgealt-v13-2026-12-02';
+const CACHE='forgealt-v14-2026-12-02';
+const APP=['./','./index.html','./styles.css','./compare-core.js','./vendor/minisearch.js','./search-core.js','./local-summary.js','./app.js','./mappings.json','./agent-config.json'];
 const LAYOUTS=[
-  ['./','./index.html','./styles.css','./compare-core.js','./app.js','./mappings.json','./agent-config.json','./kb.json','./updates.json'],
-  ['./','./index.html','./styles.css','./compare-core.js','./app.js','./mappings.json','./agent-config.json','../kb.json','../updates.json']
+  [...APP,'./kb.json','./updates.json'],
+  [...APP,'../kb.json','../updates.json']
 ];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const cache=await caches.open(CACHE);for(const files of LAYOUTS){try{await cache.addAll(files);return;}catch{/* Try the other published layout. */}}})());self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('forgealt-')&&k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
