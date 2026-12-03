@@ -190,14 +190,16 @@ function isStructuralLabel(text, index, label) {
   if (labelLevel(label) === 'other') return false;
   if (index === 0 || /^\s*$/.test(text.slice(0, index))) return true;
   const before = text.slice(Math.max(0, index - 60), index);
-  if (/[.;:—–]\s*$/.test(before) || /\n\s*$/.test(before)) return true;
+  // "; and (2)" is a numbered paragraph. The semicolon is lost as a boundary once
+  // wrapped lines are joined with a space. "(A) and (B)" inside a citation is not.
+  if (/[.;:—–]\s*(?:and|or)?\s*$/i.test(before) || /\n\s*$/.test(before)) return true;
   const stacked = before.match(/(\([A-Za-z0-9]{1,4}\))\s*$/);
   if (stacked) {
     const start = index - stacked[0].length;
     if (start >= 0 && isStructuralLabel(text, start, stacked[1])) return true;
   }
   const inner = label.slice(1, -1);
-  if (/^[A-Z]$/.test(inner) && /\s$/.test(before) && !/[\d.)]\s$/.test(before)) return true;
+  if (/^[A-Z]$/.test(inner) && /\s$/.test(before) && !/[\d.)]\s$/.test(before) && !/\b(?:and|or)\s+$/i.test(before)) return true;
   return false;
 }
 

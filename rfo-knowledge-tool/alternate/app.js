@@ -154,7 +154,10 @@
     const comparison=$('comparison'); comparison.replaceChildren();comparison.classList.toggle('fg-reading',state.layout==='reading');
     const heads=element('div','fg-columnheads'); labels.forEach((name,i)=>{const head=element('div','fg-columnhead'+(i?' fg-rfo-heading':''));head.append(element('strong','',name),element('div','fg-small',i ? versions.revised || (e.effectiveDate?'Effective '+e.effectiveDate:'See official source') : versions.legacy || 'Historical baseline'));heads.append(head);});comparison.append(heads);
     const unavailable = e.revisedStatus === 'unavailable' && state.detail === 'full' && validText(e.legacyText);
-    const fullRows=unavailable ? [] : comparisonRows(e);
+    const legacyStored = state.detail === 'full' && !e.summaryOnly && validText(e.legacyText);
+    const revisedStored = state.detail === 'full' && !e.summaryOnly && validText(e.rfoText);
+    const partialFull = !unavailable && legacyStored !== revisedStored;
+    const fullRows=unavailable || partialFull ? [] : comparisonRows(e);
     const overviewFallback=!unavailable && state.detail==='full' && fullRows.length>0 && !fullRows.some(row=>row.legacy&&row.rfo);
     const rows=overviewFallback ? overviewRows(e) : fullRows; let visible=0,changed=0;
     const unaligned = {legacy:[], rfo:[]};
@@ -171,6 +174,22 @@
       right.append(element('div','fg-readinglabel',labels[1]));
       right.append(element('div','unavailable-note', e.rfoText));
       pair.append(left, right);
+      comparison.append(pair);
+      visible = 1;
+    }
+    if (partialFull) {
+      const pair=element('div','fg-row');
+      ['legacy','rfo'].forEach((side,index)=>{
+        const stored=side==='legacy'?legacyStored:revisedStored;
+        const cell=element('div','fg-cell');
+        cell.append(element('div','fg-readinglabel',labels[index]));
+        if (stored) {
+          const cite=paragraphCite(e,side,'');
+          if (cite){cell.append(element('div','para-cite',cite));cell.append(copyCiteButton(cite));}
+          appendBlocks(cell, regulatoryBlocks(clean(side==='legacy'?e.legacyText:e.rfoText)), [], side, false);
+        } else (e[side]||[]).forEach(item=>cell.append(element('p','',clean(item.t))));
+        pair.append(cell);
+      });
       comparison.append(pair);
       visible = 1;
     }
@@ -199,9 +218,10 @@
         unaligned[side].forEach(para=>{const block=element('div','unaligned-paragraph');const cite=paragraphCite(e, side, para.label);if(cite)block.append(element('span','para-cite',cite));appendBlocks(block, regulatoryBlocks(para.text), [], side, false);detail.append(block);});groups.append(detail);});comparison.append(groups);
     }
     if (!visible && !overviewFallback) comparison.append(element('p','alignment-note',unmatched?'No paired paragraphs in this view. Expand the source groups to read the preserved text.':'No changed rows in this view. Turn off “Changes only” to see all text.'));
-    $('rowCount').textContent = unavailable ? 'Codified text shown · RFO class-deviation text not yet available' : visible+' paired rows shown · '+unmatched+' paragraphs in source groups';
+    $('rowCount').textContent = unavailable ? 'Codified text shown · RFO class-deviation text not yet available' : partialFull ? 'Stored source text shown · the other side is not in this knowledge base' : visible+' paired rows shown · '+unmatched+' paragraphs in source groups';
     const fullLoaded=state.detail==='full'&&!e.summaryOnly&&validText(e.legacyText)&&validText(e.rfoText)&&!unavailable;
-    $('contentNote').textContent=unavailable?'Codified text is shown. RFO class-deviation text for this section is not yet available.':overviewFallback?'Full text did not produce paired paragraphs, so the overview is shown. Stored paragraphs remain in the collapsed groups below.':fullLoaded?'Full stored source text · alignment is a reading aid, not a legal determination.':state.detail==='full'?'Full source text is not loaded for this entry. Showing its editorial summary.':'Editorial overview · not regulatory quotations.';
+    const partialNote=partialFull?(revisedStored?'Stored RFO source text is shown. Full legacy source text is not in this knowledge base.':'Stored legacy source text is shown. Full revised source text is not in this knowledge base.'):'';
+    $('contentNote').textContent=unavailable?'Codified text is shown. RFO class-deviation text for this section is not yet available.':partialFull?partialNote:overviewFallback?'Full text did not produce paired paragraphs, so the overview is shown. Stored paragraphs remain in the collapsed groups below.':fullLoaded?'Full stored source text · alignment is a reading aid, not a legal determination.':state.detail==='full'?'Full source text is not loaded for this entry. Showing its editorial summary.':'Editorial overview · not regulatory quotations.';
     if(overviewFallback)all('[data-detail]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.detail==='overview')));
     $('procedures').hidden=!e.supplementalText?.text;$('procedureTitle').textContent=e.supplementalText?.label || 'Supplementary procedure';$('procedureText').textContent=e.supplementalText?.text || '';
     renderSources(e,reg);renderRelated(e);announce(e.title+' selected.');
@@ -283,7 +303,7 @@
   all('[data-page]').forEach(b=>b.addEventListener('click',()=>{if($('search').value.trim())search(false);showPage(b.dataset.page==='compare'&&$('search').value.trim()?'search':b.dataset.page);}));
   all('[data-detail]').forEach(b=>b.addEventListener('click',()=>{state.detail=b.dataset.detail;renderEntry();}));all('[data-layout]').forEach(b=>b.addEventListener('click',()=>{state.layout=b.dataset.layout;renderEntry();}));
   ['changesOnly','highlight'].forEach(id=>$(id).addEventListener('change',renderEntry));
-  let searchTimer;$('search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{$('reg').value='all';$('group').value='';$('savedOnly').checked=false;buildGroups();search();if($('search').value.trim())showPage('search');else showPage('compare');},120);});$('reg').addEventListener('change',()=>{$('group').value='';buildGroups();search();});$('group').addEventListener('change',()=>search());$('savedOnly').addEventListener('change',()=>search());
+  let searchTimer;$('search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if($('search').value.trim()){$('reg').value='all';$('group').value='';$('savedOnly').checked=false;}buildGroups();search();if($('search').value.trim())showPage('search');else showPage('compare');},120);});$('reg').addEventListener('change',()=>{$('group').value='';buildGroups();search();});$('group').addEventListener('change',()=>search());$('savedOnly').addEventListener('change',()=>search());
   $('clear').addEventListener('click',()=>{$('search').value='';$('reg').value='all';$('group').value='';$('savedOnly').checked=false;buildGroups();search();showPage('compare');});
   $('prev').addEventListener('click',()=>{state.page--;search(false);});$('next').addEventListener('click',()=>{state.page++;search(false);});
   $('save').addEventListener('click',()=>{if(!state.entry)return;const id=state.entry.id;state.saved.has(id)?state.saved.delete(id):state.saved.add(id);let persisted=true;try{localStorage.setItem('forge-alt-saved',JSON.stringify([...state.saved]));}catch{persisted=false;}renderEntry();search(false);announce((state.saved.has(id)?'Section saved':'Section removed from saved')+(persisted?' on this device.':' for this session only; device storage is unavailable.'));});
